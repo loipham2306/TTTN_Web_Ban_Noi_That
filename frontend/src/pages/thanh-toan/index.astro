@@ -1,17 +1,13 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
-const provinces = [
-  'Hà Nội',
-  'TP. Hồ Chí Minh',
-  'Đà Nẵng',
-  'Hải Phòng',
-  'Cần Thơ',
+const hcmProvince = 'TP. Hồ Chí Minh';
+const nearbyProvinces = [
   'Bình Dương',
   'Đồng Nai',
-  'Khánh Hòa',
-  'Quảng Ninh',
-  'Tỉnh/thành khác',
+  'Long An',
+  'Tây Ninh',
+  'Bà Rịa - Vũng Tàu',
 ];
 ---
 
@@ -144,7 +140,7 @@ const provinces = [
 
               <div>
                 <label for="ck-phone" class="text-[11px] uppercase tracking-[0.2em] text-walnut-800">Số điện thoại <span class="text-red-500">*</span></label>
-                <input id="ck-phone" name="phone" type="tel" autocomplete="tel" required placeholder="Ví dụ: 0912 345 678" class="mt-2 w-full border border-walnut-900/20 bg-white px-4 py-3 text-sm rounded outline-none transition-colors focus:border-clay-600 placeholder:text-walnut-800/40" />
+                <input id="ck-phone" name="phone" type="tel" autocomplete="tel" required class="mt-2 w-full border border-walnut-900/20 bg-white px-4 py-3 text-sm rounded outline-none transition-colors focus:border-clay-600" />
                 <p data-error-for="phone" class="mt-1.5 hidden text-xs text-red-600"></p>
               </div>
 
@@ -156,10 +152,23 @@ const provinces = [
 
               <div>
                 <label for="ck-province" class="text-[11px] uppercase tracking-[0.2em] text-walnut-800">Tỉnh / Thành phố <span class="text-red-500">*</span></label>
-                <select id="ck-province" name="province" required class="mt-2 w-full border border-walnut-900/20 bg-white px-4 py-3 text-sm text-walnut-900 rounded outline-none transition-colors focus:border-clay-600">
-                  <option value="">-- Chọn tỉnh/thành --</option>
-                  {provinces.map((province) => <option value={province}>{province}</option>)}
+                <select id="ck-province" name="province" required class="mt-2 w-full border border-walnut-900/20 bg-white px-4 py-3 text-sm text-walnut-900 rounded outline-none transition-colors focus:border-clay-600 cursor-pointer">
+                  <option value="">-- Chọn tỉnh/thành phố --</option>
+                  <option value={hcmProvince}>{hcmProvince}</option>
+                  <optgroup label="Các tỉnh lân cận">
+                    {nearbyProvinces.map((province) => <option value={province}>{province}</option>)}
+                  </optgroup>
+                  <option value="__OTHER__">Tỉnh / thành khác</option>
                 </select>
+                <div id="ck-other-province-wrap" class="mt-2 hidden">
+                  <input
+                    id="ck-other-province"
+                    name="other_province"
+                    type="text"
+                    placeholder="Nhập tên tỉnh / thành phố..."
+                    class="w-full border border-walnut-900/20 bg-white px-4 py-3 text-sm rounded outline-none transition-colors placeholder:text-walnut-800/50 focus:border-clay-600"
+                  />
+                </div>
                 <p data-error-for="province" class="mt-1.5 hidden text-xs text-red-600"></p>
               </div>
 
@@ -479,13 +488,7 @@ const provinces = [
                 <a href="/tai-khoan?tab=orders" class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-900 transition-colors">
                   ← Quay lại danh sách đơn hàng
                 </a>
-                <span class="inline-flex items-center gap-1.5 text-xs text-gray-500">
-                  <svg class="w-3.5 h-3.5 text-[#D8B670]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10"/>
-                    <polyline points="12 6 12 12 16 14"/>
-                  </svg>
-                  Hết hạn sau: <strong data-sepay-timer class="text-gray-700 font-mono font-semibold">15:00</strong>
-                </span>
+                <span class="text-xs text-gray-400">⏱ Hết hạn sau: <strong data-sepay-timer class="text-gray-700 font-mono font-semibold">15:00</strong></span>
               </div>
             </div>
 
@@ -509,12 +512,7 @@ const provinces = [
               </div>
             </div>
 
-            <p data-success-badge class="mt-3 text-[11px] uppercase tracking-[0.22em] text-[#D8B670] font-bold flex items-center justify-center gap-1.5">
-              <svg class="w-4 h-4 text-[#D8B670]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-              </svg>
-              THANH TOÁN THÀNH CÔNG
-            </p>
+            <p data-success-badge class="mt-3 text-[11px] uppercase tracking-[0.22em] text-[#D8B670] font-bold">THANH TOÁN THÀNH CÔNG 🎉</p>
             <h2 data-success-title class="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-wide text-white">Thanh toán VietQR Hoàn Tất</h2>
             <p class="mt-1.5 text-xs text-sand-200/90 max-w-md mx-auto">Giao dịch của bạn đã được hệ thống ghi nhận và xác thực thành công.</p>
           </div>
@@ -566,11 +564,7 @@ const provinces = [
             <!-- THẺ THÔNG TIN GIAO HÀNG & SẢN PHẨM -->
             <div class="bg-white border border-walnut-900/15 p-5 shadow-xs text-xs space-y-3">
               <p class="font-bold uppercase tracking-wider text-walnut-900 text-[11px] flex items-center gap-1.5 border-b border-walnut-900/10 pb-2">
-                <svg class="w-3.5 h-3.5 text-[#173524]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
-                  <circle cx="12" cy="10" r="3"/>
-                </svg>
-                <span>Thông tin người nhận</span>
+                <span>📍 Thông tin người nhận</span>
               </p>
               <div class="space-y-1 text-walnut-800 leading-relaxed">
                 <p><span class="font-semibold text-walnut-900" id="receipt-customer-name">--</span> (<span id="receipt-customer-phone">--</span>)</p>
@@ -796,7 +790,7 @@ const provinces = [
   import { readCart, clearCart, totalPrice, formatVnd } from '../../scripts/cart';
   import type { CartItem } from '../../scripts/cart';
   import { initAuthForm, required, email, phone, minLength } from '../../scripts/validate';
-  import { readUser, getToken } from '../../scripts/auth';
+  import { readUser } from '../../scripts/auth';
 
   const initCheckout = () => {
     const root = document.querySelector<HTMLElement>('[data-checkout-root]');
@@ -825,33 +819,12 @@ const provinces = [
       if (raw) currentAuthUser = JSON.parse(raw);
     } catch {}
 
-    const isRealPhoneNumber = (p?: string | null): boolean => {
-      if (!p) return false;
-      const s = String(p).trim().toLowerCase();
-      if (s === '' || s.includes('chưa cập nhật') || s.includes('chua cap nhat') || s.includes('google') || s.includes('đăng')) {
-        return false;
-      }
-      const digits = s.replace(/\D/g, '');
-      return digits.length >= 8;
-    };
-
     if (currentAuthUser && form) {
       const nameInput = form.querySelector<HTMLInputElement>('#ck-name');
       const phoneInput = form.querySelector<HTMLInputElement>('#ck-phone');
       const emailInput = form.querySelector<HTMLInputElement>('#ck-email');
       if (nameInput && !nameInput.value && currentAuthUser.name) nameInput.value = currentAuthUser.name;
-      if (phoneInput) {
-        if (!phoneInput.value && isRealPhoneNumber(currentAuthUser.phone)) {
-          phoneInput.value = currentAuthUser.phone.trim();
-        } else if (!isRealPhoneNumber(phoneInput.value)) {
-          phoneInput.value = '';
-        }
-        phoneInput.addEventListener('focus', () => {
-          if (!isRealPhoneNumber(phoneInput.value)) {
-            phoneInput.value = '';
-          }
-        });
-      }
+      if (phoneInput && !phoneInput.value && currentAuthUser.phone && currentAuthUser.phone !== 'Đăng nhập Google') phoneInput.value = currentAuthUser.phone;
       if (emailInput && !emailInput.value && currentAuthUser.email) emailInput.value = currentAuthUser.email;
     }
 
@@ -873,31 +846,53 @@ const provinces = [
       document.body.appendChild(chooseModalOverlay);
     }
 
+    const provSelectEl = form?.querySelector<HTMLSelectElement>('#ck-province') || null;
+    const otherProvWrapEl = form?.querySelector<HTMLElement>('#ck-other-province-wrap') || null;
+    const otherProvInputEl = form?.querySelector<HTMLInputElement>('#ck-other-province') || null;
+
+    const syncOtherProvinceVisibility = (focusInput = false) => {
+      const isOther = provSelectEl?.value === '__OTHER__';
+      otherProvWrapEl?.classList.toggle('hidden', !isOther);
+      if (isOther && focusInput) {
+        otherProvInputEl?.focus();
+      } else if (!isOther && otherProvInputEl) {
+        otherProvInputEl.value = '';
+      }
+    };
+
+    const getEffectiveProvince = () => {
+      const sel = provSelectEl?.value?.trim() || '';
+      if (sel === '__OTHER__') {
+        return otherProvInputEl?.value?.trim() || 'Tỉnh/thành khác';
+      }
+      return sel;
+    };
+
     const fillAddressForm = (addr: any) => {
       if (!form || !addr) return;
       const nameInput = form.querySelector<HTMLInputElement>('#ck-name');
       const phoneInput = form.querySelector<HTMLInputElement>('#ck-phone');
-      const provSelect = form.querySelector<HTMLSelectElement>('#ck-province');
       const distInput = form.querySelector<HTMLInputElement>('#ck-district');
       const addrInput = form.querySelector<HTMLInputElement>('#ck-address');
 
       if (nameInput && addr.receiverName) nameInput.value = addr.receiverName;
-      if (phoneInput) {
-        if (isRealPhoneNumber(addr.receiverPhone)) {
-          phoneInput.value = addr.receiverPhone.trim();
+      if (phoneInput && addr.receiverPhone) phoneInput.value = addr.receiverPhone;
+      if (provSelectEl && addr.province) {
+        const targetProv = addr.province.trim().toLowerCase();
+        const matchOpt = Array.from(provSelectEl.options).find(
+          (opt) => opt.value && opt.value !== '__OTHER__' && opt.value.trim().toLowerCase() === targetProv
+        );
+        if (matchOpt) {
+          provSelectEl.value = matchOpt.value;
+          syncOtherProvinceVisibility(false);
         } else {
-          phoneInput.value = '';
+          provSelectEl.value = '__OTHER__';
+          syncOtherProvinceVisibility(false);
+          if (otherProvInputEl) {
+            otherProvInputEl.value = addr.province === 'Tỉnh/thành khác' ? '' : addr.province;
+          }
         }
-      }
-      if (provSelect && addr.province) {
-        provSelect.value = addr.province;
-        if (!provSelect.value) {
-          const matchOpt = Array.from(provSelect.options).find(
-            (opt) => opt.value.trim().toLowerCase() === addr.province.trim().toLowerCase()
-          );
-          if (matchOpt) provSelect.value = matchOpt.value;
-        }
-        provSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        provSelectEl.dispatchEvent(new Event('change', { bubbles: true }));
       }
       if (distInput && addr.district) distInput.value = addr.district;
       if (addrInput && addr.specificAddress) addrInput.value = addr.specificAddress;
@@ -914,12 +909,7 @@ const provinces = [
       if (savedAddresses.length === 0) {
         chooseAddressList.innerHTML = `
           <div class="text-center py-8 px-4 bg-white/80 border border-dashed border-walnut-900/20">
-            <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-sand-100 flex items-center justify-center text-[#173524]">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
-                <circle cx="12" cy="10" r="3"/>
-              </svg>
-            </div>
+            <span class="text-3xl block mb-2">📍</span>
             <p class="text-xs font-bold text-walnut-900 uppercase tracking-wider">Chưa có địa chỉ nhận hàng nào</p>
             <p class="text-[11px] text-walnut-800/70 mt-1 max-w-sm mx-auto">Vui lòng bấm "+ Quản lý & Thêm địa chỉ mới" bên dưới để thiết lập địa chỉ nhận hàng tư gia.</p>
           </div>
@@ -1141,15 +1131,16 @@ const provinces = [
       }
     };
 
-    const applyCoupon = async (codeToApply: string, isAutoRestore: boolean = false) => {
+    const applyCoupon = async (codeToApply: string) => {
       const code = codeToApply.trim().toUpperCase();
       if (!code) {
-        if (!isAutoRestore) showCouponMessage('Vui lòng nhập mã giảm giá.', 'error');
+        showCouponMessage('Vui lòng nhập mã giảm giá.', 'error');
         return;
       }
 
       const items = readCart();
       const subtotal = totalPrice(items);
+      const selectedProvince = getEffectiveProvince();
 
       if (applyCouponBtn) {
         applyCouponBtn.disabled = true;
@@ -1165,7 +1156,7 @@ const provinces = [
             'Content-Type': 'application/json',
             ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
           },
-          body: JSON.stringify({ code, subtotal }),
+          body: JSON.stringify({ code, subtotal, province: selectedProvince }),
         });
 
         const json = await res.json();
@@ -1173,34 +1164,14 @@ const provinces = [
         if (res.ok && json.success && json.data) {
           currentCoupon = json.data;
           localStorage.setItem('cart_coupon', code);
-          if (couponInput) couponInput.value = code;
           clearCouponMessage(); // Xóa thông báo thành công thừa thãi, chỉ giữ box coupon gọn gàng
           updateCouponUI();
           renderSummary();
         } else {
-          // Mã không hợp lệ hoặc không đủ điều kiện:
-          // Xóa ngay cart_coupon khỏi localStorage để không bị kẹt lại lần sau
-          localStorage.removeItem('cart_coupon');
-          currentCoupon = null;
-          updateCouponUI();
-          renderSummary();
-
-          if (isAutoRestore) {
-            // Khi tự động khôi phục lúc tải trang mà mã lỗi -> Âm thầm xóa trắng ô nhập và không bung cảnh báo đỏ
-            if (couponInput) couponInput.value = '';
-            clearCouponMessage();
-          } else {
-            showCouponMessage(json.message || 'Mã giảm giá không hợp lệ.', 'error');
-          }
+          showCouponMessage(json.message || 'Mã giảm giá không hợp lệ.', 'error');
         }
       } catch (err) {
-        localStorage.removeItem('cart_coupon');
-        if (!isAutoRestore) {
-          showCouponMessage('Không thể kết nối máy chủ để kiểm tra mã.', 'error');
-        } else {
-          if (couponInput) couponInput.value = '';
-          clearCouponMessage();
-        }
+        showCouponMessage('Không thể kết nối máy chủ để kiểm tra mã.', 'error');
       } finally {
         if (applyCouponBtn) {
           applyCouponBtn.disabled = false;
@@ -1297,43 +1268,51 @@ const provinces = [
       return row;
     };
 
-    /**
-     * Tính toán phí vận chuyển thông minh theo Tỉnh/Thành phố, Giá trị đơn hàng và Phụ phí hàng cồng kềnh/đi theo bộ
-     */
-    const calculateShippingFee = (subtotal: number, province: string = '', totalQty: number = 1): number => {
-      if (subtotal <= 0 || totalQty <= 0) return 0;
-      if (subtotal >= 10000000) return 0; // Freeship toàn quốc từ 10 triệu
-
-      const p = (province || '').toLowerCase().trim();
-      // KV1: Duy nhất TP.HCM (Kho hàng chính)
-      const isKV1 = !p || p.includes('hồ chí minh') || p.includes('hcm') || p.includes('sài gòn');
-
-      // KV2: Ngoại thành & Tỉnh giáp ranh TP.HCM
-      const isKV2 = p.includes('bình dương') || p.includes('đồng nai') || p.includes('long an') || 
-                    p.includes('bà rịa') || p.includes('vũng tàu') || p.includes('tây ninh') || p.includes('bình phước');
-
-      // KV3: Các tỉnh Miền Tây & Miền Nam lân cận
-      const isKV3 = p.includes('cần thơ') || p.includes('tiền giang') || p.includes('bến tre') || 
-                    p.includes('vĩnh long') || p.includes('trà vinh') || p.includes('đồng tháp') || 
-                    p.includes('an giang') || p.includes('kiên giang') || p.includes('hậu giang') || 
-                    p.includes('sóc trăng') || p.includes('bạc liêu') || p.includes('cà mau');
-
-      // KV4 (Còn lại): Liên miền Bắc - Nam & Miền Trung (Hà Nội, Hải Phòng, Đà Nẵng, Bắc Ninh, Quảng Ninh...)
-
-      let baseShip = 0;
-      if (subtotal >= 5000000) {
-        baseShip = isKV1 ? 50000 : (isKV2 ? 90000 : (isKV3 ? 160000 : 220000));
-      } else if (subtotal >= 3000000) {
-        baseShip = isKV1 ? 140000 : (isKV2 ? 190000 : (isKV3 ? 250000 : 350000));
-      } else if (subtotal >= 1000000) {
-        baseShip = isKV1 ? 80000 : (isKV2 ? 120000 : (isKV3 ? 160000 : 230000));
-      } else {
-        baseShip = isKV1 ? 45000 : (isKV2 ? 70000 : (isKV3 ? 95000 : 120000));
+    const getShippingRuleByProvince = (provinceName: string) => {
+      const normalized = (provinceName || '').trim().toLowerCase();
+      if (!normalized) {
+        return null;
       }
-
-      // Phụ phí kiện hàng cồng kềnh / theo bộ: Từ món thứ 3 trở lên phụ thu 20.000 ₫/món đóng gói bốc xếp
-      const bulkyFee = totalQty > 2 ? (totalQty - 2) * 20000 : 0;
-      return baseShip + bulkyFee;
+      if (
+        normalized.includes('hồ chí minh') ||
+        normalized.includes('ho chi minh') ||
+        normalized === 'tphcm' ||
+        normalized === 'tp.hcm' ||
+        normalized === 'hcm'
+      ) {
+        return {
+          zone: 'hcm' as const,
+          label: 'TP. Hồ Chí Minh',
+          freeThreshold: 2_000_000,
+          baseFee: 50_000,
+        };
+      }
+      const nearbyKeywords = [
+        'bình dương',
+        'binh duong',
+        'đồng nai',
+        'dong nai',
+        'long an',
+        'tây ninh',
+        'tay ninh',
+        'bà rịa',
+        'vũng tàu',
+        'vung tau',
+      ];
+      if (nearbyKeywords.some((kw) => normalized.includes(kw))) {
+        return {
+          zone: 'nearby' as const,
+          label: 'Tỉnh lân cận',
+          freeThreshold: 10_000_000,
+          baseFee: 150_000,
+        };
+      }
+      return {
+        zone: 'other' as const,
+        label: 'Tỉnh/thành khác',
+        freeThreshold: 20_000_000,
+        baseFee: 300_000,
+      };
     };
 
     const renderSummary = () => {
@@ -1344,16 +1323,25 @@ const provinces = [
         items.forEach((item) => itemsEl.appendChild(buildRow(item)));
       }
 
-      const totalQty = items.reduce((sum, item) => sum + item.qty, 0);
       const countEl = root.querySelector<HTMLElement>('[data-checkout-count]');
       if (countEl) {
+        const totalQty = items.reduce((sum, item) => sum + item.qty, 0);
         countEl.textContent = `${totalQty} sản phẩm`;
       }
 
       const subtotal = totalPrice(items);
-      const provSelect = form?.querySelector<HTMLSelectElement>('#ck-province');
-      const selectedProvince = provSelect?.value || '';
-      const standardShipping = calculateShippingFee(subtotal, selectedProvince, totalQty);
+      const selectedProvince = getEffectiveProvince();
+      const shippingRule = getShippingRuleByProvince(selectedProvince);
+
+      let standardShipping = 0;
+      if (items.length > 0) {
+        if (shippingRule) {
+          standardShipping = subtotal >= shippingRule.freeThreshold ? 0 : shippingRule.baseFee;
+        } else {
+          standardShipping = 0;
+        }
+      }
+
       let shippingFee = standardShipping;
       let discountAmount = 0;
 
@@ -1369,7 +1357,11 @@ const provinces = [
             discountAmount = shipDiscount;
             shippingFee = Math.max(0, standardShipping - shipDiscount);
             currentCoupon.discountAmount = discountAmount;
-            if (appliedDiscountText) appliedDiscountText.textContent = `Miễn phí ship (${formatVnd(discountAmount)})`;
+            if (appliedDiscountText) {
+              appliedDiscountText.textContent = standardShipping > 0
+                ? `Miễn phí ship (${formatVnd(discountAmount)})`
+                : 'Đơn đã đạt Freeship';
+            }
             if (discountAmountEl) discountAmountEl.textContent = '-' + formatVnd(discountAmount);
           } else if (currentCoupon.discountType === 'percent' || currentCoupon.discountType === 'percentage') {
             discountAmount = Math.round((subtotal * currentCoupon.discountValue) / 100);
@@ -1377,12 +1369,12 @@ const provinces = [
               discountAmount = currentCoupon.maxDiscountAmount;
             }
             currentCoupon.discountAmount = discountAmount;
-            if (appliedDiscountText) appliedDiscountText.textContent = formatVnd(discountAmount);
+            if (appliedDiscountText) appliedDiscountText.textContent = '-' + formatVnd(discountAmount);
             if (discountAmountEl) discountAmountEl.textContent = '-' + formatVnd(discountAmount);
           } else {
             discountAmount = Math.min(subtotal, currentCoupon.discountValue);
             currentCoupon.discountAmount = discountAmount;
-            if (appliedDiscountText) appliedDiscountText.textContent = formatVnd(discountAmount);
+            if (appliedDiscountText) appliedDiscountText.textContent = '-' + formatVnd(discountAmount);
             if (discountAmountEl) discountAmountEl.textContent = '-' + formatVnd(discountAmount);
           }
         }
@@ -1394,9 +1386,14 @@ const provinces = [
 
       if (subtotalEl) subtotalEl.textContent = formatVnd(subtotal);
       if (shippingEl) {
-        if (currentCoupon?.discountType === 'free_shipping' && standardShipping > 0) {
+        if (!shippingRule && subtotal < 20_000_000) {
+          shippingEl.textContent = 'Chọn tỉnh/thành';
+          shippingEl.className = 'text-walnut-800/70 font-medium text-xs';
+        } else if (currentCoupon?.discountType === 'free_shipping' && standardShipping > 0) {
+          shippingEl.className = 'text-walnut-900 font-bold';
           shippingEl.innerHTML = `<span class="line-through text-walnut-800/60 mr-1.5 text-xs font-normal">${formatVnd(standardShipping)}</span><span class="text-emerald-700 font-bold">${shippingFee === 0 ? 'Miễn phí' : formatVnd(shippingFee)}</span>`;
         } else {
+          shippingEl.className = shippingFee === 0 ? 'text-emerald-700 font-bold' : 'text-walnut-900 font-bold';
           shippingEl.textContent = shippingFee === 0 ? 'Miễn phí' : formatVnd(shippingFee);
         }
       }
@@ -1415,7 +1412,7 @@ const provinces = [
           `Người nhận: ${value('fullname')}
 ${value('phone')}`,
           value('email') ? `Email: ${value('email')}` : '',
-          `Địa chỉ: ${[value('address'), value('district'), value('province')].filter(Boolean).join(', ')}`,
+          `Địa chỉ: ${[value('address'), value('district'), getEffectiveProvince()].filter(Boolean).join(', ')}`,
         ];
         const note = value('note');
         if (note) lines.push(`Ghi chú: ${note}`);
@@ -1627,14 +1624,7 @@ ${value('phone')}`,
           successStatusEl.innerHTML = '✓ ĐÃ THANH TOÁN (PAID)';
           successStatusEl.className = 'inline-flex items-center gap-1 font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded text-[11px]';
         } else {
-          const statusText = methodKey === 'cod' ? 'THANH TOÁN KHI NHẬN HÀNG (COD)' : 'CHỜ XÁC NHẬN CHUYỂN KHOẢN';
-          successStatusEl.innerHTML = `
-            <svg class="w-3.5 h-3.5 text-amber-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"/>
-              <polyline points="12 6 12 12 16 14"/>
-            </svg>
-            ${statusText}
-          `;
+          successStatusEl.innerHTML = methodKey === 'cod' ? '⏱ THANH TOÁN KHI NHẬN HÀNG (COD)' : '⏱ CHỜ XÁC NHẬN CHUYỂN KHOẢN';
           successStatusEl.className = 'inline-flex items-center gap-1 font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded text-[11px]';
         }
       }
@@ -1854,13 +1844,12 @@ ${value('phone')}`,
           fullname: value('fullname'),
           phone: value('phone'),
           email: value('email') || undefined,
-          province: value('province'),
+          province: getEffectiveProvince(),
           district: value('district'),
           address: value('address'),
           note: value('note') || undefined,
           payment_method: payment,
           coupon_code: currentCoupon?.code || undefined,
-          save_address: Boolean((form.querySelector('#ck-save-address') as HTMLInputElement)?.checked ?? true),
           items: items.map((i) => ({
             slug: i.slug,
             name: i.name,
@@ -1908,7 +1897,7 @@ ${value('phone')}`,
             orderCode: code,
             customerName: value('fullname'),
             customerPhone: value('phone'),
-            customerAddress: [value('address'), value('district'), value('province')].filter(Boolean).join(', '),
+            customerAddress: [value('address'), value('district'), getEffectiveProvince()].filter(Boolean).join(', '),
             method: payment,
             paymentMethod: payment,
             items: [...items],
@@ -2046,12 +2035,7 @@ ${value('phone')}`,
       if (allAvailableCoupons.length === 0) {
         couponModalList.innerHTML = `
           <div class="text-center py-8 px-4 bg-white/80 border border-dashed border-walnut-900/20">
-            <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-sand-100 flex items-center justify-center text-[#D8B670]">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
-                <line x1="7" y1="7" x2="7.01" y2="7"/>
-              </svg>
-            </div>
+            <span class="text-3xl block mb-2">🏷️</span>
             <p class="text-xs font-bold text-walnut-900 uppercase tracking-wider">Hiện chưa có mã ưu đãi nào khả dụng</p>
             <p class="text-[11px] text-walnut-800/70 mt-1">Các chương trình ưu đãi đặc quyền sẽ được cập nhật sớm nhất.</p>
           </div>
@@ -2059,126 +2043,23 @@ ${value('phone')}`,
         return;
       }
 
-      // Tách nhóm: Đặc quyền thăng hạng hội viên & Mã ưu đãi thông thường
-      const tierVouchers = allAvailableCoupons.filter((cp) => cp.isTierVoucher);
-      const normalCoupons = allAvailableCoupons.filter((cp) => !cp.isTierVoucher);
-
+      // Phân loại: Đủ điều kiện & Chưa đủ điều kiện
       const eligible: any[] = [];
       const ineligible: any[] = [];
 
-      normalCoupons.forEach((cp) => {
+      allAvailableCoupons.forEach((cp) => {
         const minReq = Number(cp.minOrderValue) || 0;
-        if (subtotal >= minReq && !cp.isUsed) eligible.push(cp);
+        if (subtotal >= minReq) eligible.push(cp);
         else ineligible.push(cp);
       });
 
-      // Đếm số lượng mã khả dụng thực tế
-      const activeTierCouponsCount = tierVouchers.filter((cp) => cp.isEligible && !cp.isUsed && subtotal >= (Number(cp.minOrderValue) || 0)).length;
-      const totalEligibleCount = eligible.length + activeTierCouponsCount;
-      if (couponAvailableCount) couponAvailableCount.textContent = String(totalEligibleCount);
+      // Cập nhật số lượng khả dụng ở nút mở ngoài form
+      if (couponAvailableCount) couponAvailableCount.textContent = String(eligible.length);
 
       let html = '';
 
-      // 1. KHỐI VOUCHER ĐẶC QUYỀN THĂNG HẠNG (Chỉ giảm 1 lần duy nhất)
-      if (tierVouchers.length > 0) {
-        html += `
-          <div class="mb-5 p-3.5 bg-gradient-to-r from-[#173524]/10 via-[#D8B670]/15 to-[#173524]/10 border border-[#D8B670]/50 rounded-none shadow-xs">
-            <div class="flex items-center justify-between gap-2 mb-3">
-              <div class="flex items-center gap-2">
-                <svg class="w-4 h-4 text-[#D8B670]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14v2H5z"/>
-                </svg>
-                <h4 class="text-xs font-bold uppercase tracking-wider text-[#173524]">Đặc Quyền Thăng Hạng Hội Viên</h4>
-              </div>
-              <span class="text-[10px] font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5">Giảm 1 lần duy nhất</span>
-            </div>
-            <div class="space-y-2.5">
-        `;
-
-        tierVouchers.forEach((cp) => {
-          const minReq = Number(cp.minOrderValue) || 0;
-          const meetsSubtotal = subtotal >= minReq;
-          const isCurrent = currentCoupon && currentCoupon.code === cp.code;
-          const isUsed = Boolean(cp.isUsed);
-          const isEligible = Boolean(cp.isEligible);
-          const canApply = isEligible && !isUsed && meetsSubtotal;
-
-          let badgeHtml = '';
-          let actionBtnHtml = '';
-
-          if (isCurrent) {
-            badgeHtml = '<span class="text-[9.5px] font-bold text-[#173524] bg-sand-200 px-2 py-0.5 uppercase tracking-wider">Đang áp dụng</span>';
-            actionBtnHtml = `
-              <button type="button" data-apply-code="${cp.code}" class="shrink-0 px-4 py-2 font-bold uppercase tracking-[0.12em] text-xs bg-[#173524] text-[#D8B670] border border-[#D8B670]/40 shadow-xs cursor-pointer">
-                Đang dùng ✓
-              </button>
-            `;
-          } else if (isUsed) {
-            badgeHtml = '<span class="text-[9.5px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 uppercase tracking-wider">Đã sử dụng</span>';
-            actionBtnHtml = `
-              <button type="button" disabled class="shrink-0 px-3 py-2 text-[11px] font-bold uppercase tracking-wider bg-sand-200 text-walnut-400 border border-walnut-900/10 cursor-not-allowed">
-                Đã dùng
-              </button>
-            `;
-          } else if (!isEligible) {
-            badgeHtml = `<span class="text-[9.5px] font-bold text-walnut-700 bg-sand-200 border border-walnut-900/20 px-2 py-0.5 uppercase tracking-wider">Khóa</span>`;
-            actionBtnHtml = `
-              <button type="button" disabled class="shrink-0 px-3 py-2 text-[11px] font-bold uppercase tracking-wider bg-sand-200 text-walnut-400 border border-walnut-900/10 cursor-not-allowed">
-                Chưa đạt
-              </button>
-            `;
-          } else if (!meetsSubtotal) {
-            const needed = minReq - subtotal;
-            badgeHtml = `<span class="text-[9.5px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 uppercase tracking-wider">Đơn từ ${formatVnd(minReq)}</span>`;
-            actionBtnHtml = `
-              <button type="button" disabled class="shrink-0 px-3 py-2 text-[11px] font-bold uppercase tracking-wider bg-sand-200 text-walnut-400 border border-walnut-900/10 cursor-not-allowed">
-                Thiếu ${formatVnd(needed)}
-              </button>
-            `;
-          } else {
-            badgeHtml = '<span class="text-[9.5px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 uppercase tracking-wider">Khả dụng (1 lần)</span>';
-            actionBtnHtml = `
-              <button type="button" data-apply-code="${cp.code}" class="shrink-0 px-4 py-2 font-bold uppercase tracking-[0.12em] text-xs bg-[#D8B670] text-[#173524] hover:bg-[#F3E5AB] shadow-xs active:scale-95 cursor-pointer">
-                Áp dụng
-              </button>
-            `;
-          }
-
-          html += `
-            <div class="p-3.5 rounded-none border transition-all duration-200 ${
-              isCurrent
-                ? 'border-2 border-[#173524] bg-white shadow-md ring-2 ring-[#D8B670]/40'
-                : (canApply ? 'border-[#D8B670]/70 bg-white hover:border-[#173524] hover:shadow-xs' : 'border-walnut-900/15 bg-white/70 opacity-75')
-            } flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3 min-w-0">
-                <img 
-                  src="/images/icons/discount-voucher.png" 
-                  alt="Voucher Thăng Hạng" 
-                  class="w-10 h-10 object-contain shrink-0 ${!canApply && !isCurrent ? 'grayscale opacity-60' : ''}" 
-                  loading="lazy"
-                />
-                <div class="min-w-0 space-y-0.5">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="font-bold text-xs font-mono uppercase px-2 py-0.5 bg-[#173524] text-[#D8B670] border border-[#D8B670]/40 tracking-wider">${cp.code}</span>
-                    <span class="text-xs font-bold text-walnut-900 truncate">Giảm ${cp.discountValue}% (${cp.tierLabel || 'Hội viên'})</span>
-                    ${badgeHtml}
-                  </div>
-                  <p class="text-[11px] ${canApply ? 'text-[#173524] font-medium' : 'text-walnut-800/80'}">
-                    ${cp.requirementNote || `Đơn tối thiểu ${formatVnd(cp.minOrderValue || 0)}`}
-                  </p>
-                </div>
-              </div>
-              ${actionBtnHtml}
-            </div>
-          `;
-        });
-
-        html += '</div></div>';
-      }
-
-      // 2. CÁC MÃ GIẢM GIÁ THÔNG THƯỜNG KHẢ DỤNG
       if (eligible.length > 0) {
-        html += '<p class="text-[11px] font-bold uppercase tracking-wider text-[#173524] mb-2.5">Mã ưu đãi có thể sử dụng (' + eligible.length + ')</p>';
+        html += '<p class="text-[11px] font-bold uppercase tracking-wider text-[#173524] mb-2.5">Mã có thể sử dụng (' + eligible.length + ')</p>';
         html += '<div class="space-y-2.5">';
         eligible.forEach((cp) => {
           const isFreeShip = cp.discountType === 'free_shipping';
@@ -2231,9 +2112,8 @@ ${value('phone')}`,
         html += '</div>';
       }
 
-      // 3. CÁC MÃ CHƯA ĐỦ ĐIỀU KIỆN
       if (ineligible.length > 0) {
-        html += '<p class="text-[11px] font-bold uppercase tracking-wider text-walnut-800/60 mt-5 mb-2.5">Chưa đủ điều kiện đơn hàng (' + ineligible.length + ')</p>';
+        html += '<p class="text-[11px] font-bold uppercase tracking-wider text-walnut-800/60 mt-5 mb-2.5">Chưa đủ điều kiện (' + ineligible.length + ')</p>';
         html += '<div class="space-y-2.5 opacity-65">';
         ineligible.forEach((cp) => {
           const isFreeShip = cp.discountType === 'free_shipping';
@@ -2260,11 +2140,8 @@ ${value('phone')}`,
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="font-bold text-xs font-mono uppercase px-2 py-0.5 bg-sand-200 text-walnut-700 tracking-wider">${cp.code}</span>
                     <span class="text-xs font-semibold text-walnut-700 truncate">${valText}</span>
-                    ${cp.isUsed ? '<span class="text-[9.5px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 uppercase tracking-wider">Đã dùng</span>' : ''}
                   </div>
-                  <p class="text-[11px] text-amber-800/90 font-medium">
-                    ${cp.isUsed ? 'Mỗi tài khoản chỉ được dùng mã này 1 lần duy nhất' : `Đơn tối thiểu ${formatVnd(cp.minOrderValue || 0)} (Mua thêm ${formatVnd(needed)} để dùng)`}
-                  </p>
+                  <p class="text-[11px] text-amber-800/90 font-medium">Đơn tối thiểu ${formatVnd(cp.minOrderValue || 0)} (Mua thêm ${formatVnd(needed)} để dùng)</p>
                 </div>
               </div>
               <button
@@ -2272,7 +2149,7 @@ ${value('phone')}`,
                 disabled
                 class="shrink-0 px-3.5 py-1.5 rounded-none text-[11px] font-bold uppercase tracking-wider bg-sand-200/80 text-walnut-400 border border-walnut-900/10 cursor-not-allowed"
               >
-                ${cp.isUsed ? 'Đã dùng' : 'Chưa đủ'}
+                Chưa đủ
               </button>
             </div>
           `;
@@ -2295,13 +2172,8 @@ ${value('phone')}`,
       });
     };
 
-    // Tải danh sách tất cả voucher từ máy chủ (kèm token nếu có để cá nhân hóa)
-    const userAuthToken = getToken();
-    fetch('http://localhost:4000/api/coupons', {
-      headers: {
-        ...(userAuthToken ? { Authorization: `Bearer ${userAuthToken}` } : {}),
-      },
-    })
+    // Tải danh sách tất cả voucher từ máy chủ
+    fetch('http://localhost:4000/api/coupons')
       .then((r) => r.json())
       .then((json) => {
         if (json.success && Array.isArray(json.data)) {
@@ -2318,21 +2190,18 @@ ${value('phone')}`,
             quickCouponsContainer.classList.remove('hidden');
             const items = readCart();
             const subtotal = totalPrice(items);
-            const eligibleCount = allAvailableCoupons.filter((c) => {
-              if (c.isUsed) return false;
-              if (c.isTierVoucher && !c.isEligible) return false;
-              return subtotal >= (Number(c.minOrderValue) || 0);
-            }).length;
+            const eligibleCount = allAvailableCoupons.filter((c) => subtotal >= (Number(c.minOrderValue) || 0)).length;
             if (couponAvailableCount) couponAvailableCount.textContent = String(eligibleCount);
           }
         }
       })
       .catch(() => {});
 
-    // Kiểm tra xem đã có mã lưu từ trước chưa (áp dụng ở chế độ autoRestore: nếu mã lỗi thì âm thầm dọn dẹp)
+    // Kiểm tra xem đã có mã lưu từ trước chưa
     const savedCoupon = localStorage.getItem('cart_coupon');
     if (savedCoupon) {
-      applyCoupon(savedCoupon, true);
+      if (couponInput) couponInput.value = savedCoupon;
+      applyCoupon(savedCoupon);
     }
 
     if (form) {
@@ -2341,54 +2210,19 @@ ${value('phone')}`,
         {
           fullname: [required('Vui lòng nhập họ và tên.'), minLength(2, 'Họ và tên cần ít nhất 2 ký tự.')],
           phone: [required('Vui lòng nhập số điện thoại.'), phone('Số điện thoại chưa hợp lệ (ví dụ: 0912345678).')],
-          province: [required('Vui lòng chọn tỉnh/thành.')],
+          province: [
+            required('Vui lòng chọn tỉnh/thành.'),
+            (val) => {
+              if (val.trim() === '__OTHER__' && !otherProvInputEl?.value?.trim()) {
+                return 'Vui lòng nhập tên tỉnh/thành phố.';
+              }
+              return null;
+            },
+          ],
           district: [required('Vui lòng nhập quận/huyện.')],
           address: [required('Vui lòng nhập địa chỉ chi tiết.')],
         },
-        async () => {
-          const saveCheckbox = form.querySelector<HTMLInputElement>('#ck-save-address');
-          const token = localStorage.getItem('auth_token');
-
-          // Tự động lưu địa chỉ vào CSDL ngay khi bấm Tiếp tục chọn thanh toán
-          if (saveCheckbox?.checked && token) {
-            const data = new FormData(form);
-            const receiver_name = String(data.get('fullname') || '').trim();
-            const receiver_phone = String(data.get('phone') || '').trim();
-            const province = String(data.get('province') || '').trim();
-            const district = String(data.get('district') || '').trim();
-            const specific_address = String(data.get('address') || '').trim();
-
-            if (receiver_name && receiver_phone && province && district && specific_address) {
-              try {
-                const res = await fetch('http://localhost:4000/api/user-addresses', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`,
-                  },
-                  body: JSON.stringify({
-                    receiver_name,
-                    receiver_phone,
-                    province,
-                    district,
-                    ward: '',
-                    specific_address,
-                    is_default: true,
-                  }),
-                });
-                const json = await res.json();
-                if (json.success && json.data) {
-                  // Cập nhật lại danh sách địa chỉ và số đếm trên nút Chọn địa chỉ (N)
-                  await loadUserAddressesForCheckout();
-                }
-              } catch (err) {
-                console.warn('Lỗi lưu địa chỉ nhận hàng tại Bước 1:', err);
-              }
-            }
-          }
-
-          goTo(1);
-        }
+        () => goTo(1)
       );
     }
 
@@ -2406,12 +2240,17 @@ ${value('phone')}`,
       btn.addEventListener('click', () => goTo(Number(btn.dataset.stepBack ?? 0)));
     });
 
-    const provSelect = form?.querySelector<HTMLSelectElement>('#ck-province');
-    provSelect?.addEventListener('change', () => {
+    placeOrderBtn?.addEventListener('click', placeOrder);
+
+    provSelectEl?.addEventListener('change', (e) => {
+      syncOtherProvinceVisibility(e.isTrusted);
       renderSummary();
     });
 
-    placeOrderBtn?.addEventListener('click', placeOrder);
+    otherProvInputEl?.addEventListener('input', () => {
+      provSelectEl?.dispatchEvent(new Event('input', { bubbles: true }));
+      renderSummary();
+    });
 
     refresh();
     goTo(0);

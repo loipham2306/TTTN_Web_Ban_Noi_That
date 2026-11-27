@@ -242,9 +242,6 @@ ordersRouter.post('/', async (req: Request, res: Response) => {
             appliedCouponId = coupon.id;
             appliedCoupon = coupon;
             const val = Number(coupon.discount_value);
-            // Tính cước cơ bản dựa trên giá trị đơn, tỉnh thành và số lượng kiện (tính đến hàng cồng kềnh/theo bộ)
-            const totalOrderQty = validatedItems.reduce((sum, item) => sum + item.qty, 0);
-            const standardShipFee = calculateShippingFee(subtotalAmount, province || '', totalOrderQty);
 
             if (coupon.discount_type === 'percent' || (coupon.discount_type as string) === 'percentage') {
               discountAmount = Math.round((subtotalAmount * val) / 100);
@@ -252,7 +249,8 @@ ordersRouter.post('/', async (req: Request, res: Response) => {
                 discountAmount = Number(coupon.max_discount_amount);
               }
             } else if (coupon.discount_type === 'free_shipping') {
-              discountAmount = (val === 0 || val >= standardShipFee) ? standardShipFee : val;
+              const stdShip = calculateShippingFee(subtotalAmount, province);
+              discountAmount = (val === 0 || val >= stdShip) ? stdShip : val;
             } else {
               discountAmount = Math.min(subtotalAmount, val);
             }
@@ -266,10 +264,9 @@ ordersRouter.post('/', async (req: Request, res: Response) => {
         }
       }
 
-      // 2. Tính toán cước phí và tổng tiền
+      // 2. Tính toán cước phí theo khu vực & tổng tiền
       const isFreeShipping = appliedCoupon?.discount_type === 'free_shipping';
-      const totalOrderQty = validatedItems.reduce((sum, item) => sum + item.qty, 0);
-      const baseShippingFee = calculateShippingFee(subtotalAmount, province || '', totalOrderQty);
+      const baseShippingFee = calculateShippingFee(subtotalAmount, province);
       let actualShippingFee = baseShippingFee;
 
       if (isFreeShipping) {
