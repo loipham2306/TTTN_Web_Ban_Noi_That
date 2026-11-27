@@ -1,11 +1,14 @@
 // src/data/contact.ts
-// Thông tin liên hệ dùng chung cho nút nổi (ContactFab), khối showroom và trang Về chúng tôi.
+// Thông tin liên hệ dùng chung cho nút nổi (ContactFab), khối showroom, Footer và trang Về chúng tôi.
 export const CONTACT = {
   brandName: 'KTUFA - Luxury Furniture',
-  phone: '1900636884',
-  phoneLabel: '1900 636 884',
-  zaloPhone: '0908123456',
-  zalo: 'https://zalo.me/0908123456',
-  messenger: 'https://m.me/ktufa.furniture',
-  email: 'contact@ktufa.vn',
+  phone: '0359180209',
+  phoneLabel: '0359 180 209',
+  zaloPhone: '0359180209',
+  zalo: 'https://zalo.me/0359180209',
+  messenger: 'https://m.me/info.truongchivy/',
+  facebook: 'https://www.facebook.com/info.truongchivy/',
+  instagram: 'https://www.instagram.com/truongchivy2005/',
+  email: 'truongvy1022@gmail.com',
+  address: '615 Âu Cơ, Phường Tân Thành, Quận Tân Phú, TP. Hồ Chí Minh',
 };
