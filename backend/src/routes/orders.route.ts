@@ -4,6 +4,7 @@ import { verifyToken, requireAdmin, requireAdminOrInternal, optionalToken, AuthU
 import jwt from 'jsonwebtoken';
 import { ENV } from '../config/env.js';
 import { MailerService } from '../services/mailer.service.js';
+import { TIER_UPGRADE_VOUCHERS } from './coupons.route.js';
 import { invalidateCachePrefix } from '../utils/cache.js';
 import { calculateShippingFee } from '../utils/shipping.js';
 
@@ -147,7 +148,7 @@ ordersRouter.post('/', async (req: Request, res: Response) => {
           where: { id: user.id },
           data: { phone },
         });
-      } catch {}
+      } catch { }
     }
 
     // 2. Xác thực từng sản phẩm từ CSDL, kiểm tra tồn kho và đối chiếu giá thực tế
@@ -183,7 +184,7 @@ ordersRouter.post('/', async (req: Request, res: Response) => {
         ] : [];
 
         // Tìm sản phẩm theo slug hoặc tên (case-insensitive với PostgreSQL)
-        let product = candidateSlugs.length > 0
+        let product: any = candidateSlugs.length > 0
           ? await prisma.products.findFirst({
               where: { deleted_at: null, slug: { in: candidateSlugs } },
               include: {
@@ -212,7 +213,7 @@ ordersRouter.post('/', async (req: Request, res: Response) => {
           realName = product.name;
 
           if (product.product_images && product.product_images.length > 0) {
-            const thumb = product.product_images.find((img) => img.is_thumbnail) || product.product_images[0];
+            const thumb = product.product_images.find((img: any) => img.is_thumbnail) || product.product_images[0];
             if (thumb && thumb.image_url) {
               itemImage = thumb.image_url;
             }
@@ -278,11 +279,27 @@ ordersRouter.post('/', async (req: Request, res: Response) => {
         if (coupon && coupon.status !== false) {
           const now = new Date();
           const isValidDate = (!coupon.start_date || new Date(coupon.start_date) <= now) &&
-                              (!coupon.end_date || new Date(coupon.end_date) >= now);
+            (!coupon.end_date || new Date(coupon.end_date) >= now);
           const hasUsage = !coupon.usage_limit || (coupon.used_count || 0) < coupon.usage_limit;
           const meetsMin = subtotalAmount >= Number(coupon.min_order_value || 0);
 
           if (isValidDate && hasUsage && meetsMin) {
+            // Ràng buộc bảo mật thăng hạng: Khách hàng phải đạt đúng bậc hạng mới được dùng voucher thăng hạng
+            const tierRule = TIER_UPGRADE_VOUCHERS[cleanCoupon];
+            if (tierRule) {
+              const completedOrders = await tx.orders.findMany({
+                where: {
+                  user_id: user.id,
+                  order_status: 'completed',
+                },
+                select: { total_amount: true },
+              });
+              const totalSpent = completedOrders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+              if (totalSpent < tierRule.minSpent) {
+                throw new Error(`Mã ưu đãi "${cleanCoupon}" chỉ dành cho khách hàng đã thăng ${tierRule.tierLabel} (Chi tiêu tích lũy từ ${tierRule.minSpent.toLocaleString('vi-VN')} đ).`);
+              }
+            }
+
             // Ràng buộc bảo mật: Mỗi khách hàng chỉ được dùng mã ưu đãi này 1 lần duy nhất
             const userUsedCoupon = await tx.orders.findFirst({
               where: {
@@ -293,12 +310,16 @@ ordersRouter.post('/', async (req: Request, res: Response) => {
             });
 
             if (userUsedCoupon) {
+              if (tierRule) {
+                throw new Error(`Bạn đã sử dụng ưu đãi thăng ${tierRule.tierLabel} cho một đơn hàng trước đó rồi (Mỗi khách hàng chỉ được giảm 1 lần khi thăng cấp hạng).`);
+              }
               throw new Error(`Bạn đã sử dụng mã ưu đãi "${cleanCoupon}" cho một đơn hàng trước đó.`);
             }
 
             appliedCouponId = coupon.id;
             appliedCoupon = coupon;
             const val = Number(coupon.discount_value);
+
             if (coupon.discount_type === 'percent' || (coupon.discount_type as string) === 'percentage') {
               discountAmount = Math.round((subtotalAmount * val) / 100);
               if (coupon.max_discount_amount && discountAmount > Number(coupon.max_discount_amount)) {
@@ -404,7 +425,14 @@ ordersRouter.post('/', async (req: Request, res: Response) => {
     try {
       if (province && district && address) {
         const addressCount = await prisma.user_addresses.count({ where: { user_id: user.id } });
-        if (addressCount === 0 || save_address === true) {
+        const shouldSave = addressCount === 0 || save_address === true || save_address === 'true' || save_address === 'on';
+        if (shouldSave) {
+          if (addressCount > 0) {
+            await prisma.user_addresses.updateMany({
+              where: { user_id: user.id },
+              data: { is_default: false },
+            });
+          }
           const duplicate = await prisma.user_addresses.findFirst({
             where: {
               user_id: user.id,
@@ -413,7 +441,16 @@ ordersRouter.post('/', async (req: Request, res: Response) => {
               specific_address: String(address).trim(),
             },
           });
-          if (!duplicate) {
+          if (duplicate) {
+            await prisma.user_addresses.update({
+              where: { id: duplicate.id },
+              data: {
+                receiver_name: String(fullname || user.full_name).trim(),
+                receiver_phone: String(phone || user.phone || '').trim(),
+                is_default: true,
+              },
+            });
+          } else {
             await prisma.user_addresses.create({
               data: {
                 user_id: user.id,
@@ -423,7 +460,7 @@ ordersRouter.post('/', async (req: Request, res: Response) => {
                 district: String(district).trim(),
                 ward: '',
                 specific_address: String(address).trim(),
-                is_default: addressCount === 0,
+                is_default: true,
               },
             });
           }
@@ -1271,7 +1308,7 @@ ordersRouter.get('/:code', optionalToken, async (req: Request, res: Response) =>
           slug: it.products?.slug ?? null,
           sku: it.sku,
           imageUrl: it.products?.product_images?.[0]?.image_url
-          || (it.product_name && it.product_name.toLowerCase().includes('charm') ? 'http://localhost:4000/uploads/prod-mohinh-1792641014106-54374.jpg' : null),
+            || (it.product_name && it.product_name.toLowerCase().includes('charm') ? 'http://localhost:4000/uploads/prod-mohinh-1792641014106-54374.jpg' : null),
           qty: it.quantity,
           price: Number(it.unit_price),
           total: Number(it.total_price),
@@ -1379,7 +1416,7 @@ ordersRouter.patch('/:id/status', verifyToken, requireAdmin, async (req: Request
               where: { id: vId },
               data: { stock_quantity: Math.max(0, curr - item.quantity) },
             });
-          } catch (e) {}
+          } catch (e) { }
         }
       }
 

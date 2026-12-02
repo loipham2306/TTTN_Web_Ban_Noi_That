@@ -8,6 +8,10 @@ export interface AuthUser {
   phone?: string;
   avatar?: string;
   role?: 'customer' | 'admin' | 'seller';
+  tier?: string;
+  tierBadge?: string;
+  tierColor?: string;
+  totalSpent?: number;
 }
 
 export const AUTH_KEY = 'current_user';
@@ -15,6 +19,31 @@ export const TOKEN_KEY = 'auth_token';
 export const ADMIN_AUTH_KEY = 'admin_user';
 export const ADMIN_TOKEN_KEY = 'admin_token';
 export const AUTH_EVENT = 'auth:changed';
+
+/**
+ * Tự động xóa sạch các dữ liệu thử nghiệm cũ (mock) có chứa mật khẩu bản rõ hoặc dữ liệu rác
+ * còn sót lại trong LocalStorage của trình duyệt từ các phiên bản trước.
+ */
+export function cleanupLegacySensitiveStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const legacySensitiveKeys = [
+      'registered_customers',
+      'registered_users',
+      'user_passwords',
+      'mock_customers',
+    ];
+    legacySensitiveKeys.forEach((key) => {
+      if (localStorage.getItem(key)) {
+        localStorage.removeItem(key);
+      }
+    });
+  } catch {}
+}
+
+if (typeof window !== 'undefined') {
+  cleanupLegacySensitiveStorage();
+}
 
 export function isTokenExpired(token: string): boolean {
   try {
@@ -82,6 +111,15 @@ export function sanitizeUserName(name?: string | null, role?: string): string {
 
 export function readUser(): AuthUser | null {
   try {
+    const token = getToken();
+    if (!token) {
+      // Nếu không có token hợp lệ (hoặc token đã hết hạn), dọn dẹp cache rác nếu có
+      if (typeof window !== 'undefined' && localStorage.getItem(AUTH_KEY)) {
+        localStorage.removeItem(AUTH_KEY);
+      }
+      return null;
+    }
+
     const raw = localStorage.getItem(AUTH_KEY);
     if (!raw) return null;
     const user = JSON.parse(raw) as AuthUser;
@@ -139,6 +177,8 @@ export function clearUser(redirectUrl?: string): void {
   try {
     localStorage.removeItem(AUTH_KEY);
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(ADMIN_AUTH_KEY);
+    localStorage.removeItem(ADMIN_TOKEN_KEY);
     window.dispatchEvent(new Event(AUTH_EVENT));
     window.dispatchEvent(new CustomEvent('cart:updated', { detail: [] }));
     if (redirectUrl) {
@@ -147,4 +187,39 @@ export function clearUser(redirectUrl?: string): void {
   } catch (e) {
     console.error('Lỗi khi đăng xuất:', e);
   }
+}
+
+// Làm mới thông tin phiên làm việc và bậc hạng hội viên từ server
+export async function refreshUserProfile(): Promise<AuthUser | null> {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const res = await fetch('http://localhost:4000/api/auth/me', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const json = await res.json();
+    if (json.success && json.user) {
+      const u = json.user;
+      const currentUser = readUser() || { name: u.full_name || 'Khách' };
+      const updatedUser: AuthUser = {
+        ...currentUser,
+        id: u.id,
+        name: sanitizeUserName(u.full_name, u.role),
+        email: u.email,
+        phone: u.phone,
+        avatar: u.avatar,
+        role: u.role,
+        tier: u.tier,
+        tierBadge: u.tierBadge,
+        tierColor: u.tierColor,
+        totalSpent: u.totalSpent,
+      };
+      localStorage.setItem(AUTH_KEY, JSON.stringify(updatedUser));
+      window.dispatchEvent(new Event(AUTH_EVENT));
+      return updatedUser;
+    }
+  } catch (err) {
+    console.warn('Không thể đồng bộ hồ sơ /me:', err);
+  }
+  return readUser();
 }

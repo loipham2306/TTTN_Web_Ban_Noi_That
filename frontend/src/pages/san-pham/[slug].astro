@@ -61,8 +61,8 @@ if (!product) {
 
 const detail = productDetails[slug as string] ?? {
   description: apiProduct?.shortDescription || apiProduct?.content || 'Sản phẩm nội thất thiết kế cao cấp.',
-  dimensions: apiProduct?.variants?.[0]?.dimensions || 'Kích thước tiêu chuẩn',
-  warranty: '24 tháng',
+  dimensions: apiProduct?.variants?.[0]?.dimensions || apiProduct?.dimensions || 'Kích thước tiêu chuẩn',
+  warranty: apiProduct?.warranty || apiProduct?.brand || '24 tháng',
   origin: 'Việt Nam',
   gallery: apiProduct?.images?.map((img: any) => img.url) || [],
 };
@@ -82,8 +82,15 @@ const rawThumbnail = apiProduct?.images?.find((i: any) => i.isThumbnail)?.url ||
 // Lọc bỏ base64 bị hỏng hoặc quá dài
 const thumbnail = rawThumbnail && !rawThumbnail.startsWith('data:') ? rawThumbnail : null;
 const description  = apiProduct?.shortDescription ?? detail.description;
-const dimensions   = apiProduct?.variants?.[0]?.dimensions ?? detail.dimensions;
-const warranty     = detail.warranty;
+const dimensions   = apiProduct?.variants?.[0]?.dimensions ?? (apiProduct?.dimensions ?? detail.dimensions);
+const rawWarranty  = apiProduct?.warranty || apiProduct?.brand || detail.warranty || '24 tháng';
+const isNoWarranty = (w?: string | null) => {
+  if (!w) return false;
+  const s = String(w).trim().toLowerCase();
+  return s === '0' || s === '0 tháng' || s === '0thang' || s === '0 thang' || s === 'không' || s === 'khong' || s.includes('không bảo hành') || s.includes('khong bao hanh');
+};
+const showWarranty = !isNoWarranty(rawWarranty);
+const warranty     = showWarranty ? rawWarranty : '';
 const brand        = apiProduct?.brand ?? null;
 const stock        = apiProduct?.stock !== undefined ? Number(apiProduct.stock) : (apiProduct?.variants?.[0]?.stock !== undefined ? Number(apiProduct.variants[0].stock) : ((staticProduct as any)?.stock ?? 20));
 
@@ -325,7 +332,7 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
       <!-- RIGHT: INFO -->
       <div class="flex flex-col">
 
-        <!-- Category & Brand -->
+        <!-- Category -->
         <div class="flex items-center gap-3">
           <a
             href={`/san-pham?danh-muc=${catSlug}`}
@@ -333,10 +340,6 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
           >
             {catLabel}
           </a>
-          {brand && (
-            <span class="text-walnut-800/40">|</span>
-            <span class="text-[11px] uppercase tracking-[0.2em] text-walnut-800/60">{brand}</span>
-          )}
         </div>
 
         <!-- Name -->
@@ -394,10 +397,12 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
             <dt class="text-walnut-800/70 uppercase tracking-wider text-[11px]">Kích thước</dt>
             <dd class="text-walnut-900 font-medium">{dimensions}</dd>
           </div>
-          <div class="flex justify-between text-sm">
-            <dt class="text-walnut-800/70 uppercase tracking-wider text-[11px]">Bảo hành</dt>
-            <dd class="text-walnut-900 font-medium">{warranty}</dd>
-          </div>
+          {showWarranty && (
+            <div class="flex justify-between text-sm">
+              <dt class="text-walnut-800/70 uppercase tracking-wider text-[11px]">Bảo hành</dt>
+              <dd class="text-walnut-900 font-medium">{warranty}</dd>
+            </div>
+          )}
         </dl>
 
         <!-- QUANTITY SELECTOR -->
@@ -429,9 +434,6 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
               disabled={stock === 0}
             >+</button>
           </div>
-          <span id="stock-feedback-info" class="text-xs text-walnut-800/70">
-            {stock > 0 ? `(Kho còn ${stock} sản phẩm)` : '(Tạm hết hàng)'}
-          </span>
         </div>
 
         <!-- CTA BUTTONS -->
@@ -587,7 +589,14 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
         <!-- Policy & Voucher Incentive -->
         <div class="bg-sand-50 p-5 rounded border border-walnut-900/10 text-xs space-y-2 text-walnut-900">
           <p class="font-bold uppercase tracking-wider text-[11px] text-clay-700 flex items-center gap-1.5">
-            <span>🎁</span> Nhận Voucher Khuyến Mãi
+            <svg class="w-3.5 h-3.5 text-clay-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 12 20 22 4 22 4 12"/>
+              <rect width="20" height="5" x="2" y="7"/>
+              <line x1="12" y1="22" x2="12" y2="7"/>
+              <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/>
+              <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
+            </svg>
+            <span>Nhận Voucher Khuyến Mãi</span>
           </p>
           <p class="text-walnut-800 leading-relaxed">
             Đánh giá kèm cảm nhận thực tế sau khi mua sắm để nhận ngay mã giảm giá <strong class="text-clay-600 font-semibold">100.000 ₫</strong> cho đơn hàng kế tiếp.
@@ -659,7 +668,10 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
               {r.reply && (
                 <div class="mt-4 rounded border-l-2 border-clay-600 bg-sand-100/70 p-3.5 text-xs text-walnut-800 space-y-1">
                   <div class="flex items-center gap-1.5 font-bold text-clay-700 uppercase tracking-wider text-[10px]">
-                    <span>💬 Phản hồi từ Quản trị viên Nội Thất:</span>
+                    <svg class="w-3 h-3 text-clay-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                    </svg>
+                    <span>Phản hồi từ Quản trị viên Nội Thất:</span>
                   </div>
                   <p class="leading-relaxed">{r.reply}</p>
                 </div>
@@ -819,26 +831,8 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
   const inputQty = document.getElementById('input-qty') as HTMLInputElement | null;
   const btnMinus = document.getElementById('btn-qty-minus') as HTMLButtonElement | null;
   const btnPlus = document.getElementById('btn-qty-plus') as HTMLButtonElement | null;
-  const stockFeedbackInfo = document.getElementById('stock-feedback-info');
 
   const maxStock = Number(inputQty?.max || 99);
-
-  const updateStockFeedback = () => {
-    if (!stockFeedbackInfo || maxStock <= 0) return;
-    const currentInCart = getCartItemQty(btnAdd?.dataset.slug || '');
-    if (currentInCart > 0) {
-      if (currentInCart >= maxStock) {
-        stockFeedbackInfo.innerHTML = `(Kho còn ${maxStock} • <span class="text-amber-700 font-semibold">Đã có ${currentInCart} trong giỏ - Đạt tối đa</span>)`;
-      } else {
-        stockFeedbackInfo.innerHTML = `(Kho còn ${maxStock} • <span class="text-walnut-800 font-medium">Đã có ${currentInCart} trong giỏ</span>)`;
-      }
-    } else {
-      stockFeedbackInfo.textContent = `(Kho còn ${maxStock} sản phẩm)`;
-    }
-  };
-
-  updateStockFeedback();
-  window.addEventListener(CART_EVENT, updateStockFeedback);
 
   const getQty = (): number => {
     if (maxStock <= 0) return 0;
@@ -1035,7 +1029,7 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
           price: currentPrice,
         });
         updateWishlistUI(true);
-        showToast(`Đã thêm "${currentName}" vào danh sách yêu thích! ❤️`);
+        showToast(`Đã thêm "${currentName}" vào danh sách yêu thích!`);
       }
       localStorage.setItem('user_wishlist_guest', JSON.stringify(guestList));
       window.dispatchEvent(new Event('wishlist:changed'));

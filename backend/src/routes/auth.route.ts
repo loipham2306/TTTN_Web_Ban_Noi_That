@@ -76,13 +76,17 @@ authRouter.post('/register', authLimiter, async (req: Request, res: Response) =>
   try {
     const { fullname, email, phone, password } = req.body;
 
-    if (!fullname || !email || !password) {
+    if (!fullname || !email || !password || typeof password !== 'string' || !password.trim()) {
       return res.status(400).json({ success: false, message: 'Vui lòng điền đầy đủ họ tên, email và mật khẩu.' });
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       return res.status(400).json({ success: false, field: 'email', message: 'Địa chỉ email không đúng định dạng.' });
+    }
+
+    if (/\s/.test(password)) {
+      return res.status(400).json({ success: false, field: 'password', message: 'Mật khẩu không được chứa khoảng trắng (dấu cách).' });
     }
 
     if (password.length < 6) {
@@ -388,18 +392,44 @@ authRouter.post('/login', authLimiter, async (req: Request, res: Response) => {
 // ================================================================
 authRouter.post('/google', async (req: Request, res: Response) => {
   try {
-    const { email, fullname, avatar_url } = req.body;
+    const { credential, email, fullname, avatar_url } = req.body;
 
-    if (!email) {
+    let targetEmail = email;
+    let targetName = fullname;
+    let targetAvatar = avatar_url;
+
+    // Nếu client gửi kèm Google ID Token (credential), giải mã thông tin an toàn trực tiếp từ token
+    if (credential && typeof credential === 'string') {
+      try {
+        const decodedGoogle: any = jwt.decode(credential);
+        if (decodedGoogle && decodedGoogle.email) {
+          targetEmail = decodedGoogle.email;
+          if (decodedGoogle.name) targetName = decodedGoogle.name;
+          if (decodedGoogle.picture) targetAvatar = decodedGoogle.picture;
+        }
+      } catch (tokenErr) {
+        console.warn('[GoogleAuth] Không thể giải mã Google credential:', tokenErr);
+      }
+    }
+
+    if (!targetEmail || typeof targetEmail !== 'string') {
       return res.status(400).json({ success: false, message: 'Thiếu thông tin email từ Google.' });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = targetEmail.trim().toLowerCase();
 
     let user = await prisma.users.findUnique({
       where: { email: cleanEmail },
       include: { roles: true },
     });
+
+    // BẢO MẬT: Ngăn chặn tuyệt đối việc chiếm quyền tài khoản Quản trị / Nhân viên nội bộ qua luồng Google
+    if (user && user.roles?.name && ['admin', 'seller', 'cashier', 'warehouse', 'marketing'].includes(user.roles.name)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Tài khoản Quản trị viên / Nhân viên không được phép đăng nhập qua luồng Google công khai này. Vui lòng đăng nhập bằng Email và Mật khẩu bảo mật.',
+      });
+    }
 
     // Nếu tài khoản cũ từng bị xóa, giải phóng bản ghi cũ để tạo tài khoản Google mới
     if (user && user.deleted_at !== null) {
@@ -503,6 +533,61 @@ authRouter.get('/me', verifyToken, async (req: Request, res: Response) => {
       return res.status(401).json({ success: false, message: 'Tài khoản không tồn tại hoặc đã bị khóa.' });
     }
 
+    // Tính tổng chi tiêu và thứ hạng hội viên
+    const completedOrders = await prisma.orders.findMany({
+      where: {
+        user_id: user.id,
+        order_status: 'completed',
+      },
+      select: { total_amount: true },
+    });
+    const totalSpent = completedOrders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+
+    let tier = 'Đồng';
+    let tierBadge = 'HỘI VIÊN ĐỒNG';
+    let tierColor = 'bg-orange-100 text-orange-800 border-orange-300';
+    let nextTier = 'Bạc';
+    let nextTierThreshold = 5_000_000;
+    let availableVoucherCode: string | null = null;
+
+    if (totalSpent >= 50_000_000) {
+      tier = 'Kim Cương';
+      tierBadge = 'HỘI VIÊN KIM CƯƠNG';
+      tierColor = 'bg-purple-100 text-purple-800 border-purple-300';
+      nextTier = 'Tối Đa';
+      nextTierThreshold = 50_000_000;
+      availableVoucherCode = 'UP-KIMCUONG';
+    } else if (totalSpent >= 20_000_000) {
+      tier = 'Vàng';
+      tierBadge = 'HỘI VIÊN VÀNG';
+      tierColor = 'bg-amber-100 text-amber-800 border-amber-300';
+      nextTier = 'Kim Cương';
+      nextTierThreshold = 50_000_000;
+      availableVoucherCode = 'UP-VANG';
+    } else if (totalSpent >= 5_000_000) {
+      tier = 'Bạc';
+      tierBadge = 'HỘI VIÊN BẠC';
+      tierColor = 'bg-slate-100 text-slate-800 border-slate-300';
+      nextTier = 'Vàng';
+      nextTierThreshold = 20_000_000;
+      availableVoucherCode = 'UP-BAC';
+    }
+
+    let voucherUsed = false;
+    if (availableVoucherCode) {
+      const vCoupon = await prisma.coupons.findUnique({ where: { code: availableVoucherCode } });
+      if (vCoupon) {
+        const orderUsed = await prisma.orders.findFirst({
+          where: {
+            user_id: user.id,
+            coupon_id: vCoupon.id,
+            order_status: { not: 'cancelled' },
+          },
+        });
+        voucherUsed = Boolean(orderUsed);
+      }
+    }
+
     return res.json({
       success: true,
       user: {
@@ -512,6 +597,17 @@ authRouter.get('/me', verifyToken, async (req: Request, res: Response) => {
         phone: user.phone,
         avatar: user.avatar_url,
         role: user.roles?.name || 'customer',
+        tier,
+        tierBadge,
+        tierColor,
+        totalSpent,
+        nextTier,
+        nextTierThreshold,
+        amountToNextTier: Math.max(0, nextTierThreshold - totalSpent),
+        tierVoucher: availableVoucherCode ? {
+          code: availableVoucherCode,
+          isUsed: voucherUsed,
+        } : null,
       },
     });
   } catch (error: any) {
@@ -782,12 +878,20 @@ authRouter.post('/change-password', verifyToken, async (req: Request, res: Respo
     }
 
     const { oldPassword, newPassword } = req.body;
-    const cleanOld = String(oldPassword || '').trim();
-    const cleanNew = String(newPassword || '').trim();
+    if (!newPassword || typeof newPassword !== 'string' || !newPassword.trim()) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập mật khẩu mới.' });
+    }
 
-    if (!cleanNew || cleanNew.length < 6) {
+    if (/\s/.test(newPassword)) {
+      return res.status(400).json({ success: false, message: 'Mật khẩu mới không được chứa khoảng trắng (dấu cách).' });
+    }
+
+    if (newPassword.length < 6) {
       return res.status(400).json({ success: false, message: 'Mật khẩu mới phải có tối thiểu 6 ký tự.' });
     }
+
+    const cleanOld = String(oldPassword || '').trim();
+    const cleanNew = newPassword;
 
     const userId = BigInt(req.user.id);
     const user = await prisma.users.findUnique({
@@ -826,7 +930,7 @@ authRouter.post('/change-password', verifyToken, async (req: Request, res: Respo
 
     await prisma.users.update({
       where: { id: userId },
-      data: { 
+      data: {
         password_hash: newPasswordHash,
         updated_at: new Date(),
       },
@@ -1074,15 +1178,19 @@ authRouter.post('/verify-otp', authLimiter, async (req: Request, res: Response) 
 authRouter.post('/reset-password', authLimiter, async (req: Request, res: Response) => {
   try {
     const { resetToken, newPassword } = req.body;
-    const cleanPassword = String(newPassword || '').trim();
-
-    if (!resetToken || !cleanPassword) {
+    if (!resetToken || !newPassword || typeof newPassword !== 'string' || !newPassword.trim()) {
       return res.status(400).json({ success: false, message: 'Vui lòng cung cấp mã xác thực đặt lại và mật khẩu mới.' });
     }
 
-    if (cleanPassword.length < 6) {
+    if (/\s/.test(newPassword)) {
+      return res.status(400).json({ success: false, message: 'Mật khẩu mới không được chứa khoảng trắng (dấu cách).' });
+    }
+
+    if (newPassword.length < 6) {
       return res.status(400).json({ success: false, message: 'Mật khẩu mới phải có tối thiểu 6 ký tự để bảo mật.' });
     }
+
+    const cleanPassword = newPassword;
 
     // Xác thực resetToken bằng khóa bí mật riêng
     let decoded: any;

@@ -412,7 +412,7 @@ const isItemActive = (item: MenuItem): boolean => {
                     <!-- User Info & Tier -->
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="text-[8.5px] font-bold uppercase tracking-[0.16em] px-2 py-0.5 bg-[#D8B670]/20 text-[#D8B670] border border-[#D8B670]/40">
+                        <span class="text-[8.5px] font-bold uppercase tracking-[0.16em] px-2 py-0.5 bg-[#D8B670]/20 text-[#D8B670] border border-[#D8B670]/40" data-user-tier>
                           HỘI VIÊN THÂN THIẾT
                         </span>
                       </div>
@@ -857,15 +857,17 @@ const isItemActive = (item: MenuItem): boolean => {
   }
 
   /* ===== Cố định vị trí toàn bộ dropdown luôn nằm 100% bên dưới Header, không đè lên header ===== */
-  .navbar-container > div {
-    align-items: stretch !important;
-  }
-  .navbar-container > div > nav,
-  .nav-item {
-    height: 100% !important;
-    display: flex;
-    align-items: center;
-    position: relative;
+  @media (min-width: 1024px) {
+    .navbar-container > div {
+      align-items: stretch !important;
+    }
+    .navbar-container > div > nav,
+    .nav-item {
+      height: 100% !important;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
   }
   .dropdown-menu {
     top: 100% !important;
@@ -1200,7 +1202,7 @@ const isItemActive = (item: MenuItem): boolean => {
 
 <script>
   import { readCart, countItems, CART_EVENT } from '../scripts/cart';
-  import { readUser, clearUser, sanitizeUserName, AUTH_EVENT } from '../scripts/auth';
+  import { readUser, clearUser, sanitizeUserName, AUTH_EVENT, refreshUserProfile } from '../scripts/auth';
 
   // ----- Badge giỏ hàng -----
   const badge = document.querySelector<HTMLElement>('[data-cart-count]');
@@ -1248,6 +1250,12 @@ const isItemActive = (item: MenuItem): boolean => {
       el.textContent = userContact;
     });
 
+    // Cập nhật bậc hạng hội viên động (HỘI VIÊN ĐỒNG / BẠC / VÀNG / KIM CƯƠNG)
+    const userTier = user?.tierBadge || (user?.tier ? `HỘI VIÊN ${user.tier.toUpperCase()}` : 'HỘI VIÊN THÂN THIẾT');
+    document.querySelectorAll<HTMLElement>('[data-user-tier]').forEach((el) => {
+      el.textContent = userTier;
+    });
+
     // Cập nhật Monogram Initials (ví dụ Phạm Lợi -> PL)
     const nameParts = cleanName.trim().split(/\s+/).filter(Boolean);
     let initials = 'KT';
@@ -1276,10 +1284,14 @@ const isItemActive = (item: MenuItem): boolean => {
 
     // Cập nhật avatar trong menu dropdown tài khoản
     document.querySelectorAll<HTMLElement>('[data-user-avatar-wrap]').forEach((el) => {
+      el.innerHTML = '';
       if (user?.avatar) {
         el.innerHTML = `<img src="${user.avatar}" alt="${cleanName}" class="w-full h-full object-cover rounded-full" onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\'w-full h-full rounded-full bg-[#173524] flex items-center justify-center font-display font-bold text-sm tracking-wider text-[#D8B670]\\'>${initials}</div>';" />`;
       } else {
-        el.innerHTML = `<div class="w-full h-full rounded-full bg-[#173524] flex items-center justify-center font-display font-bold text-sm tracking-wider text-[#D8B670]" data-user-initials>${initials}</div>`;
+        const div = document.createElement('div');
+        div.className = 'w-full h-full rounded-full bg-[#173524] flex items-center justify-center font-display font-bold text-sm tracking-wider text-[#D8B670]';
+        div.textContent = initials;
+        el.appendChild(div);
       }
     });
 
@@ -1299,7 +1311,14 @@ const isItemActive = (item: MenuItem): boolean => {
   // Tự động kiểm tra và đồng bộ role & avatar mới nhất từ Database
   const refreshUserFromBackend = async () => {
     const token = localStorage.getItem('auth_token');
-    if (!token) return;
+    if (!token) {
+      if (localStorage.getItem('current_user')) {
+        clearUser();
+        syncAuth();
+      }
+      return;
+    }
+
     try {
       const res = await fetch(`${import.meta.env.PUBLIC_API_URL}/auth/me`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -1317,12 +1336,22 @@ const isItemActive = (item: MenuItem): boolean => {
         fullUser.name = sanitizeUserName(data.user.full_name || fullUser.name, fullUser.role);
         fullUser.email = data.user.email;
         if (data.user.phone) fullUser.phone = data.user.phone;
+        fullUser.tier = data.user.tier;
+        fullUser.tierBadge = data.user.tierBadge;
+        fullUser.tierColor = data.user.tierColor;
+        fullUser.totalSpent = data.user.totalSpent;
         localStorage.setItem('current_user', JSON.stringify(fullUser));
         syncAuth();
       } else {
-        localStorage.removeItem('auth_token');
+        clearUser();
+        syncAuth();
       }
-    } catch {}
+    } catch {
+      // Khi mất mạng hoặc server tạm thời không phản hồi, vẫn giữ phiên nếu token chưa hết hạn
+      if (!readUser()) {
+        syncAuth();
+      }
+    }
   };
 
   syncAuth();

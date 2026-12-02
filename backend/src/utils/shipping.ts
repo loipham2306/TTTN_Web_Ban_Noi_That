@@ -70,4 +70,3 @@ export function calculateShippingFee(subtotal: number, province?: string | null)
   const rule = getShippingRuleByProvince(province);
   return subtotal >= rule.freeThreshold ? 0 : rule.baseFee;
 }
-

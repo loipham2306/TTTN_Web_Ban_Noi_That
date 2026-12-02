@@ -220,7 +220,6 @@ import { provinces } from '../../data/provinces';
               </p>
             </div>
           </div>
-
           <!-- PHẦN 2: HOTLINE TỔNG ĐÀI (CHIỀU CAO 50% BẰNG PHẦN 1) -->
           <div class="flex-1 px-5 py-3.5 sm:px-6 sm:py-4 flex flex-col justify-center bg-white">
             <div class="space-y-2 text-center sm:text-left account-inner-slide">
@@ -231,7 +230,9 @@ import { provinces } from '../../data/provinces';
                 href="tel:1900636884" 
                 class="w-full flex items-center justify-center gap-2 px-4 py-2 bg-[#173524] hover:bg-[#204932] text-[#E6CA85] hover:text-white font-bold text-xs sm:text-sm tracking-wider uppercase transition-all shadow-xs border border-[#D8B670]/40 rounded-none group"
               >
-                <span class="group-hover:scale-110 transition-transform">📞</span>
+                <svg class="w-4 h-4 text-[#D8B670] shrink-0 group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                </svg>
                 <span>Hotline: 1900 636 884</span>
               </a>
               <p class="text-[11px] text-walnut-800/70 text-center">
@@ -524,8 +525,11 @@ import { provinces } from '../../data/provinces';
                         placeholder="Nhập mật khẩu hiện tại..." 
                         class="w-full border border-walnut-900/20 bg-sand-50/50 px-3.5 py-2.5 text-xs text-walnut-900 outline-none transition-colors focus:border-[#173524] focus:bg-white"
                       />
-                      <button type="button" data-toggle-password="input-old-password" class="absolute right-3 top-1/2 -translate-y-1/2 text-walnut-800/50 hover:text-walnut-900 cursor-pointer text-xs" title="Ẩn/Hiện">
-                        👁️
+                      <button type="button" data-toggle-password="input-old-password" class="absolute right-3 top-1/2 -translate-y-1/2 text-walnut-800/50 hover:text-walnut-900 cursor-pointer p-1" title="Ẩn/Hiện">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                          <circle cx="12" cy="12" r="3"/>
+                        </svg>
                       </button>
                     </div>
                   </div>
@@ -544,8 +548,11 @@ import { provinces } from '../../data/provinces';
                         placeholder="Ít nhất 6 ký tự..." 
                         class="w-full border border-walnut-900/20 bg-sand-50/50 px-3.5 py-2.5 text-xs text-walnut-900 outline-none transition-colors focus:border-[#173524] focus:bg-white"
                       />
-                      <button type="button" data-toggle-password="input-new-password" class="absolute right-3 top-1/2 -translate-y-1/2 text-walnut-800/50 hover:text-walnut-900 cursor-pointer text-xs" title="Ẩn/Hiện">
-                        👁️
+                      <button type="button" data-toggle-password="input-new-password" class="absolute right-3 top-1/2 -translate-y-1/2 text-walnut-800/50 hover:text-walnut-900 cursor-pointer p-1" title="Ẩn/Hiện">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                          <circle cx="12" cy="12" r="3"/>
+                        </svg>
                       </button>
                     </div>
                   </div>
@@ -564,8 +571,11 @@ import { provinces } from '../../data/provinces';
                         placeholder="Nhập lại mật khẩu..." 
                         class="w-full border border-walnut-900/20 bg-sand-50/50 px-3.5 py-2.5 text-xs text-walnut-900 outline-none transition-colors focus:border-[#173524] focus:bg-white"
                       />
-                      <button type="button" data-toggle-password="input-confirm-password" class="absolute right-3 top-1/2 -translate-y-1/2 text-walnut-800/50 hover:text-walnut-900 cursor-pointer text-xs" title="Ẩn/Hiện">
-                        👁️
+                      <button type="button" data-toggle-password="input-confirm-password" class="absolute right-3 top-1/2 -translate-y-1/2 text-walnut-800/50 hover:text-walnut-900 cursor-pointer p-1" title="Ẩn/Hiện">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                          <circle cx="12" cy="12" r="3"/>
+                        </svg>
                       </button>
                     </div>
                   </div>
@@ -635,7 +645,12 @@ import { provinces } from '../../data/provinces';
               <div class="bg-[#F0EBE3] px-6 py-4 border-b border-walnut-900/10 flex items-center justify-between flex-wrap gap-2 shrink-0">
                 <div class="flex items-center gap-3 account-inner-slide">
                   <h2 class="text-sm font-bold text-walnut-900 uppercase tracking-wide flex items-center gap-2">
-                    <span>📦 Lịch sử đặt hàng</span>
+                    <svg class="w-4 h-4 text-[#173524]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                      <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                      <line x1="12" y1="22.08" x2="12" y2="12"/>
+                    </svg>
+                    <span>Lịch sử đặt hàng</span>
                   </h2>
                   <span id="orders-count-badge" class="text-xs font-bold px-2.5 py-0.5 bg-[#173524] text-[#E6CA85] rounded-none">
                     0 đơn
@@ -683,8 +698,12 @@ import { provinces } from '../../data/provinces';
           <!-- Empty state -->
           <div id="orders-empty" class="hidden text-center py-16 bg-white border border-walnut-900/15 px-4 shadow-sm flex-1 flex flex-col items-center justify-center overflow-hidden">
             <div class="account-inner-slide">
-              <div class="w-16 h-16 mx-auto mb-3 rounded-full bg-sand-100 flex items-center justify-center text-3xl">
-                📦
+              <div class="w-16 h-16 mx-auto mb-3 rounded-full bg-sand-100 flex items-center justify-center text-[#173524]">
+                <svg class="w-8 h-8 text-[#173524]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                  <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                  <line x1="12" y1="22.08" x2="12" y2="12"/>
+                </svg>
               </div>
               <h3 class="font-bold text-base text-walnut-900">Quý khách chưa có đơn hàng nào</h3>
               <p class="mt-1 text-xs text-walnut-800/70 max-w-md mx-auto">
@@ -1273,7 +1292,11 @@ import { provinces } from '../../data/provinces';
 
           <!-- Thông báo lưu ý nhẹ nhàng -->
           <div class="bg-amber-50/80 border border-amber-300/60 p-3 rounded-none text-xs text-amber-900 flex items-start gap-2.5 shadow-2xs">
-            <span class="text-base shrink-0 leading-none">⚠️</span>
+            <svg class="w-4 h-4 text-amber-700 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
             <div class="leading-relaxed text-[11.5px]">
               <strong class="font-bold">Lưu ý quan trọng:</strong> Khi xác nhận hủy, đơn hàng sẽ không thể hoàn tác. Số lượng sản phẩm và mã khuyến mãi (nếu có) sẽ được hoàn trả lại hệ thống.
             </div>
@@ -1502,7 +1525,19 @@ import { provinces } from '../../data/provinces';
 
   const urlParams = new URLSearchParams(window.location.search);
   const requestedTab = urlParams.get('tab');
-  const highlightCode = urlParams.get('highlight');
+  let highlightCode = urlParams.get('highlight');
+
+  // Hàm loại bỏ tham số highlight khỏi URL mà không làm tải lại trang
+  const clearHighlightFromUrl = () => {
+    highlightCode = null;
+    try {
+      const currentUrl = new URL(window.location.href);
+      if (currentUrl.searchParams.has('highlight')) {
+        currentUrl.searchParams.delete('highlight');
+        window.history.replaceState({}, '', currentUrl.toString());
+      }
+    } catch {}
+  };
   const user = readUser();
 
   // Dọn dẹp khóa chung cũ bị ô nhiễm bởi các tài khoản test khác trên máy
@@ -1713,29 +1748,39 @@ import { provinces } from '../../data/provinces';
 
       if (!progressBar || !progressText || !nextHint) return;
 
+      let tierName = 'Hạng Đồng';
       if (totalSpentNumber >= 50000000) {
+        tierName = 'Hạng Kim Cương (VIP)';
         progressBar.style.width = '100%';
-        progressText.textContent = 'Hạng Kim Cương (VIP)';
-        nextHint.innerHTML = 'Quý khách đang sở hữu hạng cao nhất với đặc quyền chiết khấu 15% trọn đời.';
+        progressText.textContent = tierName;
+        nextHint.innerHTML = 'Quý khách đạt hạng cao nhất! Voucher đặc quyền: <strong class="text-clay-700 font-mono bg-sand-200 px-1.5 py-0.5">UP-KIMCUONG</strong> (Giảm 15% - Giảm 1 lần duy nhất).';
       } else if (totalSpentNumber >= 20000000) {
+        tierName = 'Hạng Vàng (VIP)';
         const pct = Math.min(100, (totalSpentNumber / 50000000) * 100);
         progressBar.style.width = `${pct}%`;
-        progressText.textContent = 'Hạng Vàng';
+        progressText.textContent = tierName;
         const remain = 50000000 - totalSpentNumber;
-        nextHint.innerHTML = `Chi tiêu thêm <strong class="text-clay-700">${fmtVnd(remain)}</strong> để thăng hạng <strong>Kim Cương (VIP)</strong>.`;
+        nextHint.innerHTML = `Voucher thăng hạng hiện tại: <strong class="text-clay-700 font-mono bg-sand-200 px-1.5 py-0.5">UP-VANG</strong> (Giảm 10% - 1 lần). Chi tiêu thêm <strong>${fmtVnd(remain)}</strong> để thăng hạng <strong>Kim Cương</strong>.`;
       } else if (totalSpentNumber >= 5000000) {
+        tierName = 'Hạng Bạc';
         const pct = Math.min(100, (totalSpentNumber / 20000000) * 100);
         progressBar.style.width = `${pct}%`;
-        progressText.textContent = 'Hạng Bạc';
+        progressText.textContent = tierName;
         const remain = 20000000 - totalSpentNumber;
-        nextHint.innerHTML = `Chi tiêu thêm <strong class="text-clay-700">${fmtVnd(remain)}</strong> để thăng hạng <strong>Vàng (VIP)</strong>.`;
+        nextHint.innerHTML = `Voucher thăng hạng hiện tại: <strong class="text-clay-700 font-mono bg-sand-200 px-1.5 py-0.5">UP-BAC</strong> (Giảm 5% - 1 lần). Chi tiêu thêm <strong>${fmtVnd(remain)}</strong> để thăng hạng <strong>Vàng (VIP)</strong>.`;
       } else {
+        tierName = 'Hạng Đồng';
         const pct = Math.max(15, (totalSpentNumber / 5000000) * 100);
         progressBar.style.width = `${pct}%`;
-        progressText.textContent = 'Hạng Đồng';
+        progressText.textContent = tierName;
         const remain = 5000000 - totalSpentNumber;
-        nextHint.innerHTML = `Chi tiêu thêm <strong class="text-clay-700">${fmtVnd(remain)}</strong> để thăng hạng <strong>Bạc</strong>.`;
+        nextHint.innerHTML = `Chi tiêu thêm <strong class="text-clay-700">${fmtVnd(remain)}</strong> để thăng <strong>Hạng Bạc</strong> và nhận voucher giảm 5% (1 lần duy nhất).`;
       }
+
+      const elTierBadge = document.getElementById('page-user-tier-badge');
+      const infoTier = document.getElementById('page-info-tier');
+      if (elTierBadge) elTierBadge.textContent = tierName;
+      if (infoTier) infoTier.textContent = tierName;
     };
 
     // =========================================================
@@ -1776,6 +1821,7 @@ import { provinces } from '../../data/provinces';
     };
 
     const closePanel = () => {
+      clearHighlightFromUrl();
       overlay.classList.add('opacity-0');
       panel.classList.add('scale-95', 'opacity-0');
       panel.classList.remove('scale-100', 'opacity-100');
@@ -1882,7 +1928,13 @@ import { provinces } from '../../data/provinces';
               <div class="flex items-center gap-3">
                 ${itemImgSrc
                   ? `<img src="${itemImgSrc}" alt="${it.name}" class="w-12 h-12 object-cover rounded-none border border-walnut-900/10 shrink-0 shadow-xs bg-white" onerror="this.onerror=null; this.src='${genericFallback}';" />`
-                  : `<div class="w-12 h-12 bg-sand-200/80 rounded-none shrink-0 border border-walnut-900/10 flex items-center justify-center text-xl">🛋️</div>`
+                  : `<div class="w-12 h-12 bg-sand-200/80 rounded-none shrink-0 border border-walnut-900/10 flex items-center justify-center">
+                      <svg class="w-6 h-6 text-[#173524]/60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 9V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v2"/>
+                        <path d="M2 11a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5Z"/>
+                        <path d="M4 18v2m16-2v2"/>
+                      </svg>
+                    </div>`
                 }
                 <div class="min-w-0 pr-1">
                   <a href="${it.slug ? `/san-pham/${it.slug}` : '#'}" class="font-bold text-walnut-900 text-xs leading-snug line-clamp-2 hover:text-[#173524] transition-colors">
@@ -1905,7 +1957,11 @@ import { provinces } from '../../data/provinces';
           ${o.orderStatus === 'cancelled' ? `
             <div class="mb-5 bg-red-50 border-l-4 border-red-500 p-4 text-red-900 rounded-none shadow-xs">
               <div class="flex items-start gap-3">
-                <span class="text-xl">⚠️</span>
+                <svg class="w-5 h-5 text-red-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                  <line x1="12" y1="9" x2="12" y2="13"/>
+                  <line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
                 <div>
                   <p class="font-bold text-xs uppercase tracking-wider text-red-900">Đơn hàng này đã bị hủy</p>
                   <p class="text-xs text-red-800 mt-1"><strong>Lý do:</strong> ${o.cancelReason || 'Đơn hàng đã được hủy theo quy định.'}</p>
@@ -1917,7 +1973,10 @@ import { provinces } from '../../data/provinces';
           ${isBank && o.paymentStatus !== 'paid' && o.orderStatus !== 'cancelled' ? `
             <div class="mb-5 bg-gradient-to-br from-amber-50 to-orange-50/40 border border-amber-300/80 p-4 sm:p-5 rounded-none shadow-xs">
               <div class="flex items-center gap-2 border-b border-amber-200/80 pb-2.5 mb-3.5">
-                <span class="text-lg">💳</span>
+                <svg class="w-4 h-4 text-amber-900 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="20" height="14" x="2" y="5" rx="2"/>
+                  <line x1="2" y1="10" x2="22" y2="10"/>
+                </svg>
                 <h4 class="font-bold text-xs uppercase tracking-wider text-amber-950">Quét mã VietQR để thanh toán đơn hàng này</h4>
                 <span class="ml-auto text-[10px] font-bold text-amber-900 bg-amber-200 px-2.5 py-0.5 rounded-full border border-amber-300">Chờ thanh toán</span>
               </div>
@@ -2217,6 +2276,7 @@ import { provinces } from '../../data/provinces';
                 <span class="text-xs text-walnut-800/50 italic">Đơn hàng #${order.orderCode}</span>
               `}
             </td>
+            </td>
             <td class="px-2 py-3.5 sm:py-4 text-center whitespace-nowrap">
               <div class="inline-flex flex-col items-center leading-tight">
                 <span class="font-bold text-walnut-900 text-xs sm:text-[13px]">${timeStr}</span>
@@ -2406,10 +2466,14 @@ import { provinces } from '../../data/provinces';
       alignCardBottoms();
 
       if (highlightCode) {
+        const codeToOpen = highlightCode;
+        // Xóa ngay lập tức để không bao giờ bị kích hoạt lại trong các lần refresh sau
+        clearHighlightFromUrl();
+
         setTimeout(() => {
-          const rowEl = document.getElementById(`order-row-${highlightCode}`);
+          const rowEl = document.getElementById(`order-row-${codeToOpen}`);
           if (rowEl) rowEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          openOrderDetail(highlightCode);
+          openOrderDetail(codeToOpen);
         }, 500);
       }
     };
@@ -3512,6 +3576,7 @@ import { provinces } from '../../data/provinces';
         const data = await res.json();
         if (res.ok && data.success) {
           closeCancelOrderModal();
+          clearHighlightFromUrl();
           // Đóng modal chi tiết nếu đang mở
           closePanel();
           alert(`Đã hủy thành công đơn hàng #${orderCode}.`);
@@ -3625,7 +3690,12 @@ import { provinces } from '../../data/provinces';
         addrContainer.className = 'block';
         addrContainer.innerHTML = `
           <div class="p-8 text-center border border-dashed border-walnut-900/20 bg-sand-50/50">
-            <span class="text-3xl block mb-2">📍</span>
+            <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-sand-100 flex items-center justify-center text-[#173524]">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+                <circle cx="12" cy="10" r="3"/>
+              </svg>
+            </div>
             <p class="text-xs font-bold text-walnut-900 uppercase tracking-wider">Chưa có địa chỉ nhận hàng nào</p>
             <p class="text-[11px] text-walnut-800/70 mt-1 max-w-sm mx-auto">Thêm địa chỉ giao hàng để hệ thống tự động điền khi bạn đặt mua sản phẩm nội thất.</p>
             <button type="button" class="btn-quick-add-addr mt-3.5 inline-flex items-center gap-1.5 bg-[#173524] text-[#D8B670] px-4 py-2 text-xs font-bold uppercase tracking-wider hover:bg-walnut-900 border border-[#D8B670]/40 transition-colors cursor-pointer shadow-xs">
@@ -4215,6 +4285,9 @@ import { provinces } from '../../data/provinces';
     const btnSubmitPass = document.getElementById('btn-submit-change-pass') as HTMLButtonElement | null;
 
     // Toggle password eye
+    const EYE_OPEN_ICON = `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
+    const EYE_SLASH_ICON = `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`;
+
     document.querySelectorAll<HTMLButtonElement>('[data-toggle-password]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const targetId = btn.dataset.togglePassword;
@@ -4223,10 +4296,10 @@ import { provinces } from '../../data/provinces';
         if (input) {
           if (input.type === 'password') {
             input.type = 'text';
-            btn.textContent = '🙈';
+            btn.innerHTML = EYE_SLASH_ICON;
           } else {
             input.type = 'password';
-            btn.textContent = '👁️';
+            btn.innerHTML = EYE_OPEN_ICON;
           }
         }
       });
