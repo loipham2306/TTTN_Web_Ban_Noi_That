@@ -133,7 +133,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 </BaseLayout>
 
 <script>
-  const API_BASE = import.meta.env.PUBLIC_API_URL;
+  const API_BASE = import.meta.env.PUBLIC_API_URL || 'http://localhost:4000/api';
+  const ASSET_BASE = API_BASE.replace(/\/api\/?$/, '');
 
   const ORDER_STATUS: Record<string, { label: string; cls: string }> = {
     'pending':        { label: 'Chờ xác nhận',    cls: 'bg-amber-100 text-amber-800' },
@@ -179,7 +180,10 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
     btn.disabled = true;
 
     try {
-      const res  = await fetch(`${API_BASE}/orders/${encodeURIComponent(code)}`);
+      const token = localStorage.getItem('token') || localStorage.getItem('access_token');
+      const res  = await fetch(`${API_BASE}/orders/${encodeURIComponent(code)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       const json = await res.json();
 
       loading.classList.add('hidden');
@@ -216,16 +220,20 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
       const itemsEl = document.getElementById('rc-items')!;
       const items: any[] = o.items || o.orderItems || [];
       itemsEl.innerHTML = items.length > 0
-        ? items.map((it: any) => `
+        ? items.map((it: any) => {
+            const rawImg = it.imageUrl || it.image;
+            const imgSrc = rawImg && rawImg.startsWith('/') ? `${ASSET_BASE}${rawImg}` : rawImg;
+            return `
             <div class="flex items-center gap-3 py-2 border-b border-walnut-900/5 last:border-0">
-              ${it.imageUrl || it.image ? `<img src="${it.imageUrl || it.image}" alt="${it.name}" class="w-10 h-10 rounded-lg object-cover border border-walnut-900/10 shrink-0" />` : '<div class="w-10 h-10 rounded-lg bg-sand-100 shrink-0"></div>'}
+              ${imgSrc ? `<img src="${imgSrc}" alt="${it.name}" class="w-10 h-10 rounded-lg object-cover border border-walnut-900/10 shrink-0" />` : '<div class="w-10 h-10 rounded-lg bg-sand-100 shrink-0"></div>'}
               <div class="flex-1 min-w-0">
                 <p class="text-sm font-medium text-walnut-900 truncate">${it.name || it.productName || 'Sản phẩm'}</p>
                 <p class="text-xs text-walnut-800/50">x${it.quantity || it.qty || 1} &nbsp;·&nbsp; ${formatVnd(Number(it.price || 0))}</p>
               </div>
               <p class="text-sm font-semibold text-[#173524] shrink-0">${formatVnd(Number(it.price || 0) * Number(it.quantity || it.qty || 1))}</p>
             </div>
-          `).join('')
+          `;
+          }).join('')
         : '<p class="text-sm text-walnut-800/40 italic">Không có thông tin sản phẩm</p>';
 
       // Total
