@@ -346,6 +346,21 @@ const isItemActive = (item: MenuItem): boolean => {
                     Dịch vụ & Tiện ích
                   </span>
                   <a
+                    href="/tra-cuu"
+                    class="group flex items-center gap-3 p-2 rounded-none hover:bg-[#F3E5AB]/15 border-l-2 border-transparent hover:border-[#D8B670] transition-colors"
+                  >
+                    <div class="w-7 h-7 rounded-none bg-[#D8B670]/15 text-[#D8B670] group-hover:text-[#FFF2B2] flex items-center justify-center shrink-0 border border-[#D8B670]/30">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4">
+                        <path d={ICON.box} stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </div>
+                    <div class="text-left min-w-0">
+                      <span class="text-[13px] font-medium text-white group-hover:text-[#FFF2B2] group-hover:translate-x-0.5 transition-all block truncate">Tra cứu đơn hàng</span>
+                      <span class="text-[10.5px] text-neutral-400 block truncate">Kiểm tra tiến độ giao hàng</span>
+                    </div>
+                  </a>
+
+                  <a
                     href="/phong-thuy"
                     class="group flex items-center gap-3 p-2 rounded-none hover:bg-[#F3E5AB]/15 border-l-2 border-transparent hover:border-[#D8B670] transition-colors"
                   >
@@ -1109,7 +1124,7 @@ const isItemActive = (item: MenuItem): boolean => {
 
     searchDebounceTimer = setTimeout(async () => {
       try {
-        const res = await fetch(`http://localhost:4000/api/products?search=${encodeURIComponent(query)}&limit=5`);
+        const res = await fetch(`${import.meta.env.PUBLIC_API_URL}/products?search=${encodeURIComponent(query)}&limit=5`);
         if (!res.ok) return;
         const json = await res.json();
         const items = json.success && Array.isArray(json.data) ? json.data : [];
@@ -1286,7 +1301,7 @@ const isItemActive = (item: MenuItem): boolean => {
     const token = localStorage.getItem('auth_token');
     if (!token) return;
     try {
-      const res = await fetch('http://localhost:4000/api/auth/me', {
+      const res = await fetch(`${import.meta.env.PUBLIC_API_URL}/auth/me`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();

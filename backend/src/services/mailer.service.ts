@@ -65,6 +65,21 @@ export interface PaymentSuccessMailData {
   totalAmount: number;
 }
 
+export interface OrderCancelMailData {
+  orderCode: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  shippingAddress?: string | null;
+  cancelReason: string;
+  cancelledBy: 'customer' | 'admin' | 'system';
+  cancelledAt?: Date | string;
+  paymentMethod: string;
+  paymentStatus?: string | null;
+  items: OrderMailItem[];
+  totalAmount: number;
+}
+
 const formatVND = (num: number): string => {
   return Number(num || 0).toLocaleString('vi-VN') + ' ₫';
 };
@@ -1127,6 +1142,319 @@ export class MailerService {
       console.log(`🖼️ Đính kèm Logo KTUFA: ${hasLogo ? '✅ Có file logo CID' : '⚠️ Dùng chữ thương hiệu'}`);
       console.log(`📎 Tổng số file đính kèm CID: ${mailAttachments.length}`);
       console.log(`💡 Chế độ: DEV MODE (Điền SMTP_USER & SMTP_PASS vào backend/.env để gửi thư thật tới Gmail)`);
+      console.log('================================================================================\n');
+
+      return {
+        success: true,
+        messageId,
+        recipientCount: 1,
+        deliveryTime,
+        provider: 'KTUFA Smart Mailer (DEV MODE)',
+      };
+    }
+  }
+
+  /**
+   * Tạo template HTML cho Email Thông báo Hủy đơn hàng (Đồng bộ phong cách Xác nhận Đặt hàng)
+   */
+  static formatOrderCancellationTemplate(data: OrderCancelMailData, hasEmbeddedLogo: boolean = false): string {
+    const year = new Date().getFullYear();
+    const cancelTime = data.cancelledAt
+      ? new Date(data.cancelledAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
+      : new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+
+    const actorLabel =
+      data.cancelledBy === 'customer'
+        ? 'Theo yêu cầu của Quý khách'
+        : data.cancelledBy === 'admin'
+          ? 'Bởi Quản trị viên hệ thống'
+          : 'Tự động hủy do quá thời hạn thanh toán';
+
+    const productRows = data.items
+      .map((item, index) => {
+        const itemImageHtml = item.image
+          ? `<img src="${item.image}" alt="${item.name}" width="52" height="52" style="width: 52px; height: 52px; object-fit: cover; border-radius: 4px; border: 1px solid #ECE7DE; display: block;" />`
+          : `<div style="width: 52px; height: 52px; background-color: #EDE8DE; border-radius: 4px; border: 1px solid #DFD9CE; text-align: center; line-height: 52px; color: #7B6E65; font-size: 20px;">🛋️</div>`;
+
+        return `
+        <tr style="border-bottom: 1px solid #F1ECE1; background-color: ${index % 2 === 0 ? '#FFFFFF' : '#FAFAFA'};">
+          <td style="padding: 10px 12px; vertical-align: middle;">
+            <table cellpadding="0" cellspacing="0" border="0" style="width: 100%;">
+              <tr>
+                <td style="width: 58px; vertical-align: middle;">
+                  ${itemImageHtml}
+                </td>
+                <td style="vertical-align: middle; padding-left: 8px;">
+                  <div style="font-size: 13.5px; font-weight: 700; color: #173524; line-height: 1.35;">${item.name}</div>
+                </td>
+              </tr>
+            </table>
+          </td>
+          <td style="padding: 10px 8px; text-align: center; vertical-align: middle; font-size: 13px; font-weight: 600; color: #6E6259; white-space: nowrap;">
+            x${item.qty}
+          </td>
+          <td style="padding: 10px 12px; text-align: right; vertical-align: middle; font-size: 13.5px; font-weight: 700; color: #173524; white-space: nowrap;">
+            ${formatVND(item.total)}
+          </td>
+        </tr>`;
+      })
+      .join('');
+
+    const paidRefundBlock =
+      data.paymentStatus === 'paid'
+        ? `
+          <div style="padding-top: 12px; margin-top: 12px; border-top: 1px dashed #E5E0D8; font-size: 12.5px; color: #92400E; line-height: 1.55;">
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #B45309; margin-bottom: 4px;">
+              💰 Thông tin hoàn tiền
+            </div>
+            Đơn hàng đã ghi nhận thanh toán. Bộ phận CSKH KTUFA sẽ liên hệ hoàn tiền lại trong vòng <strong>1–3 ngày làm việc</strong>.
+          </div>
+        `
+        : '';
+
+    return `
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thông báo hủy đơn hàng #${data.orderCode}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #F7F5F0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #2C241E;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #F7F5F0; padding: 24px 10px;">
+    <tr>
+      <td align="center">
+        <!-- Main Card -->
+        <table width="600" cellpadding="0" cellspacing="0" style="background-color: #FFFFFF; border: 1px solid rgba(44, 36, 30, 0.1); box-shadow: 0 6px 24px rgba(0,0,0,0.05); max-width: 600px; width: 100%; border-radius: 6px; overflow: hidden;">
+
+          <!-- Thanh viền vàng Gold -->
+          <tr>
+            <td style="height: 4px; background: linear-gradient(90deg, #D8B670 0%, #F3E5AB 50%, #C49E52 100%);"></td>
+          </tr>
+
+          <!-- Header Logo KTUFA -->
+          <tr>
+            <td style="background-color: #173524; padding: 18px 24px; text-align: center;">
+              ${
+                hasEmbeddedLogo
+                  ? `<img src="cid:brand-logo" alt="KTUFA Logo" style="max-height: 44px; width: auto; object-fit: contain; margin-bottom: 4px; display: inline-block;" />`
+                  : `<div style="font-size: 22px; line-height: 1; margin-bottom: 2px;">🏛️</div>`
+              }
+              <div style="color: #E6CA85; font-size: 16px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase;">
+                KTUFA LUXURY FURNITURE
+              </div>
+            </td>
+          </tr>
+
+          <!-- Tiêu đề & Lời chào ngắn gọn -->
+          <tr>
+            <td style="padding: 24px 28px 16px 28px;">
+              <div style="font-size: 18px; font-weight: 800; color: #991B1B; text-transform: uppercase; letter-spacing: 0.05em;">
+                Đơn hàng đã hủy • <span style="color: #B45309;">#${data.orderCode}</span>
+              </div>
+              <p style="margin: 6px 0 0 0; font-size: 13.5px; color: #5C5046; line-height: 1.5;">
+                Chào <strong>${data.customerName}</strong>, đơn hàng của bạn đã được cập nhật sang trạng thái <strong>Đã hủy</strong> lúc ${cancelTime}.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Bảng sản phẩm tinh giản -->
+          <tr>
+            <td style="padding: 0 28px 16px 28px;">
+              <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; border: 1px solid #ECE7DE; border-radius: 4px; overflow: hidden;">
+                <thead>
+                  <tr style="background-color: #F8F6F2; border-bottom: 1.5px solid #D8B670;">
+                    <th style="padding: 9px 12px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #173524;">Sản phẩm</th>
+                    <th style="padding: 9px 8px; text-align: center; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #173524; width: 14%;">SL</th>
+                    <th style="padding: 9px 12px; text-align: right; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #173524; width: 28%;">Thành tiền</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${productRows}
+                </tbody>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Khối Thông tin Hủy đơn & Địa chỉ -->
+          <tr>
+            <td style="padding: 0 28px 14px 28px;">
+              <div style="background-color: #FAF8F5; border: 1px solid #ECE7DE; border-radius: 4px; padding: 14px 18px;">
+                <!-- Hàng 1: Lý do hủy -->
+                <div style="padding-bottom: 12px; border-bottom: 1px dashed #E5E0D8;">
+                  <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #991B1B; margin-bottom: 4px;">
+                    ✕ Lý do hủy đơn (${actorLabel})
+                  </div>
+                  <div style="font-size: 13px; color: #7F1D1D; line-height: 1.5;">
+                    ${data.cancelReason}
+                  </div>
+                </div>
+
+                <!-- Hàng 2: Địa chỉ nhận hàng -->
+                <div style="padding: 12px 0; border-bottom: 1px dashed #E5E0D8;">
+                  <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #173524; margin-bottom: 4px;">
+                    📍 Địa chỉ nhận hàng
+                  </div>
+                  <div style="font-size: 13px; color: #2C241E; line-height: 1.5;">
+                    <strong>${data.customerName}</strong> • ${data.customerPhone}<br/>
+                    ${data.shippingAddress || 'Nhận tại cửa hàng'}
+                  </div>
+                </div>
+
+                <!-- Hàng 3: Phương thức thanh toán -->
+                <div style="padding-top: 12px;">
+                  <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #173524; margin-bottom: 4px;">
+                    💳 Phương thức thanh toán
+                  </div>
+                  <div style="font-size: 13px; color: #2C241E; line-height: 1.5;">
+                    ${mapPaymentMethodTitle(data.paymentMethod)} • <span style="color: #991B1B; font-weight: 600;">Đã hủy</span>
+                  </div>
+                </div>
+
+                ${paidRefundBlock}
+              </div>
+            </td>
+          </tr>
+
+          <!-- Khối Tổng giá trị đơn đã hủy -->
+          <tr>
+            <td style="padding: 0 28px 20px 28px;">
+              <div style="background-color: #FAF8F5; border: 1px solid #ECE7DE; border-radius: 4px; padding: 14px 18px;">
+                <table width="100%" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td style="font-size: 13px; font-weight: 800; color: #173524; text-transform: uppercase; letter-spacing: 0.04em;">
+                      TỔNG GIÁ TRỊ ĐƠN ĐÃ HỦY:
+                    </td>
+                    <td style="font-size: 16px; font-weight: 800; color: #991B1B; text-align: right;">
+                      ${formatVND(data.totalAmount)}
+                    </td>
+                  </tr>
+                </table>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Nút Theo Dõi Đơn Hàng -->
+          <tr>
+            <td style="padding: 0 28px 24px 28px; text-align: center;">
+              <a href="${ENV.CORS_ORIGIN}/tra-cuu?code=${encodeURIComponent(data.orderCode)}" style="display: inline-block; background: linear-gradient(90deg, #D8B670 0%, #C49E52 100%); color: #173524; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; padding: 11px 28px; text-decoration: none; border-radius: 4px;">
+                Tra cứu đơn hàng
+              </a>
+            </td>
+          </tr>
+
+          <!-- Footer Tối Giản -->
+          <tr>
+            <td style="background-color: #F8F6F2; padding: 14px 24px; border-top: 1px solid #ECE7DE; text-align: center; font-size: 11px; color: #7B6E65;">
+              <div>Hotline VIP: <strong>1900 636 884</strong> • Showroom: <strong>615 Âu Cơ, TP. HCM</strong></div>
+              <div style="font-size: 10px; color: #9B9188; margin-top: 3px;">© ${year} KTUFA Luxury Furniture. Cam kết 100% chính hãng, bảo hành 24 tháng.</div>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+    `;
+  }
+
+  /**
+   * Gửi email Thông báo Hủy đơn hàng (Đính kèm Logo CID & Ảnh Sản phẩm)
+   */
+  static async sendOrderCancellationMail(cancelData: OrderCancelMailData): Promise<MailResult> {
+    const recipientEmail = cancelData.customerEmail;
+    if (!recipientEmail || !recipientEmail.includes('@')) {
+      console.warn(`[MAILER SERVICE] Không thể gửi email hủy đơn #${cancelData.orderCode}: Email không hợp lệ (${recipientEmail})`);
+      return {
+        success: false,
+        messageId: '',
+        recipientCount: 0,
+        deliveryTime: new Date().toLocaleString('vi-VN'),
+        provider: 'N/A',
+      };
+    }
+
+    const subject = `[Nội Thất KTUFA] Thông báo hủy đơn hàng #${cancelData.orderCode}`;
+    const logoAttachment = this.getLogoAttachment();
+    const hasLogo = Boolean(logoAttachment);
+
+    const mailAttachments: any[] = [];
+    if (logoAttachment) {
+      mailAttachments.push(logoAttachment);
+    }
+
+    const fileToCidMap = new Map<string, string>();
+    let imgCounter = 0;
+
+    const processedItems: OrderMailItem[] = (cancelData.items || []).map((item) => {
+      let imageToResolve = item.image;
+      if (!imageToResolve && (item.name || '').toLowerCase().includes('charm')) {
+        imageToResolve = 'prod-mohinh-1792641014106-54374.jpg';
+      }
+      const localPath = this.resolveLocalProductImagePath(imageToResolve);
+      if (localPath) {
+        let cid = fileToCidMap.get(localPath);
+        if (!cid) {
+          cid = `cancel-prod-${imgCounter++}@ktufa.vn`;
+          fileToCidMap.set(localPath, cid);
+          const ext = path.extname(localPath).toLowerCase();
+          const contentType = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+          mailAttachments.push({
+            filename: path.basename(localPath),
+            path: localPath,
+            cid: cid,
+            contentType,
+            contentDisposition: 'inline',
+          });
+        }
+        return { ...item, image: `cid:${cid}` };
+      }
+      return item;
+    });
+
+    const html = this.formatOrderCancellationTemplate({ ...cancelData, items: processedItems }, hasLogo);
+    const messageId = `cancel_${cancelData.orderCode}_${Date.now()}`;
+    const deliveryTime = new Date().toLocaleString('vi-VN');
+
+    const transporter = this.getTransporter();
+    const isDevMode = ENV.OTP_DEV_MODE || !transporter;
+
+    if (!isDevMode && transporter) {
+      try {
+        const info = await transporter.sendMail({
+          from: ENV.SMTP_FROM,
+          to: recipientEmail,
+          subject,
+          html,
+          attachments: mailAttachments,
+        });
+
+        console.log(`📧 [MAILER SERVICE] Đã gửi email thông báo hủy đơn #${cancelData.orderCode} tới ${recipientEmail} qua SMTP (ID: ${info.messageId})`);
+
+        return {
+          success: true,
+          messageId: info.messageId || messageId,
+          recipientCount: 1,
+          deliveryTime,
+          provider: `Nodemailer SMTP (${ENV.SMTP_HOST})`,
+        };
+      } catch (err: any) {
+        console.error(`❌ [MAILER SERVICE] Lỗi gửi email hủy đơn #${cancelData.orderCode}:`, err.message);
+        return {
+          success: false,
+          messageId,
+          recipientCount: 0,
+          deliveryTime,
+          provider: 'SMTP Error',
+        };
+      }
+    } else {
+      console.log('\n================================================================================');
+      console.log(`❌ [MAILER SERVICE - DEV MODE] THÔNG BÁO HỦY ĐƠN HÀNG`);
+      console.log(`📧 Gửi tới: ${recipientEmail} (Khách hàng: ${cancelData.customerName})`);
+      console.log(`🏷️ MÃ ĐƠN HÀNG: #${cancelData.orderCode} | Lý do: ${cancelData.cancelReason}`);
       console.log('================================================================================\n');
 
       return {
