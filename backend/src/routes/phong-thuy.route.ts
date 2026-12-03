@@ -99,7 +99,7 @@ phongThuyRouter.post('/consult', async (req: Request, res: Response) => {
     }
 
     if (!replyText) {
-      res.status(502).json({ success: false, message: 'Lỗi khi kết nối với AI Gemini', error: lastErr });
+      res.status(502).json({ success: false, message: 'Lỗi khi kết nối với chuyên gia AI', error: lastErr });
       return;
     }
 

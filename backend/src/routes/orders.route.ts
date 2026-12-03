@@ -186,12 +186,12 @@ ordersRouter.post('/', async (req: Request, res: Response) => {
         // Tìm sản phẩm theo slug hoặc tên (case-insensitive với PostgreSQL)
         let product: any = candidateSlugs.length > 0
           ? await prisma.products.findFirst({
-              where: { deleted_at: null, slug: { in: candidateSlugs } },
-              include: {
-                product_variants: true,
-                product_images: { orderBy: [{ is_thumbnail: 'desc' }, { sort_order: 'asc' }] },
-              },
-            })
+            where: { deleted_at: null, slug: { in: candidateSlugs } },
+            include: {
+              product_variants: true,
+              product_images: { orderBy: [{ is_thumbnail: 'desc' }, { sort_order: 'asc' }] },
+            },
+          })
           : null;
 
         if (!product && item.name) {
@@ -208,7 +208,32 @@ ordersRouter.post('/', async (req: Request, res: Response) => {
           });
         }
 
+        if (!product) {
+          const deletedProduct = await prisma.products.findFirst({
+            where: {
+              deleted_at: { not: null },
+              OR: [
+                ...(candidateSlugs.length > 0 ? [{ slug: { in: candidateSlugs } }] : []),
+                ...(item.name ? [{ name: String(item.name).trim() }] : []),
+              ],
+            },
+            select: { name: true },
+          });
+          if (deletedProduct) {
+            return res.status(400).json({
+              success: false,
+              message: `Sản phẩm "${deletedProduct.name}" đã bị xóa hoặc ngừng kinh doanh, không thể đặt hàng.`,
+            });
+          }
+        }
+
         if (product) {
+          if (product.status === false) {
+            return res.status(400).json({
+              success: false,
+              message: `Sản phẩm "${product.name}" hiện đang tạm ẩn hoặc ngừng kinh doanh, không thể đặt hàng.`,
+            });
+          }
           productId = product.id;
           realName = product.name;
 
@@ -1404,32 +1429,40 @@ ordersRouter.patch('/:id/status', verifyToken, requireAdmin, async (req: Request
       invalidateCachePrefix('products:');
     }
 
-    // Nếu mở lại đơn hàng từng bị hủy -> Trừ lại tồn kho biến thể và tính lại lượt dùng coupon
+    // Nếu mở lại đơn hàng từng bị hủy -> Kiểm tra đủ tồn kho rồi mới trừ lại tồn kho và tính lại lượt dùng coupon
     if (prevStatus === 'cancelled' && targetOrderStatus && targetOrderStatus !== 'cancelled') {
+      const stockDeductions: Array<{ variantId: bigint; quantity: number }> = [];
       for (const item of existingOrder.order_items) {
         const vId = item.variant_id;
         if (vId) {
-          try {
-            const v = await prisma.product_variants.findUnique({ where: { id: vId } });
-            const curr = Number(v?.stock_quantity ?? 0);
-            await prisma.product_variants.update({
-              where: { id: vId },
-              data: { stock_quantity: Math.max(0, curr - item.quantity) },
+          const v = await prisma.product_variants.findUnique({ where: { id: vId } });
+          const curr = Number(v?.stock_quantity ?? 0);
+          if (!v || curr < item.quantity) {
+            return res.status(400).json({
+              success: false,
+              message: `Không thể mở lại đơn hàng vì sản phẩm "${item.product_name}" không đủ tồn kho (hiện còn ${curr}, đơn cần ${item.quantity}).`,
             });
-          } catch (e) { }
+          }
+          stockDeductions.push({ variantId: vId, quantity: item.quantity });
         }
       }
 
-      if (existingOrder.coupon_id) {
-        try {
-          await prisma.coupons.update({
+      await prisma.$transaction(async (tx) => {
+        for (const d of stockDeductions) {
+          await tx.product_variants.update({
+            where: { id: d.variantId },
+            data: { stock_quantity: { decrement: d.quantity } },
+          });
+        }
+
+        if (existingOrder.coupon_id) {
+          await tx.coupons.update({
             where: { id: existingOrder.coupon_id },
             data: { used_count: { increment: 1 } },
           });
-        } catch (couponErr) {
-          console.warn('Lỗi tăng lại lượt sử dụng coupon:', couponErr);
         }
-      }
+      });
+
       invalidateCachePrefix('products:');
     }
 

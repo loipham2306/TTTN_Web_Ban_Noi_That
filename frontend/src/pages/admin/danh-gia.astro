@@ -4,6 +4,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
 interface ReviewItem {
   id: number;
   customer: string;
+  avatar: string | null;
   product: string;
   rating: number;
   comment: string;
@@ -13,25 +14,40 @@ interface ReviewItem {
   adminReply: string;
 }
 
+const API_BASE = import.meta.env.PUBLIC_API_URL || 'http://localhost:4000/api';
+const API_ORIGIN = API_BASE.replace(/\/api\/?$/, '');
+const resolveAvatarUrl = (raw?: string | null): string | null => {
+  if (!raw) return null;
+  const val = String(raw).trim();
+  if (!val) return null;
+  if (/^(https?:\/\/|data:)/i.test(val)) return val;
+  if (val.startsWith('/')) return `${API_ORIGIN}${val}`;
+  return `${API_ORIGIN}/${val}`;
+};
+
 let reviews: ReviewItem[] = [];
 try {
-  const res = await fetch(`${import.meta.env.PUBLIC_API_URL}/reviews`, {
+  const res = await fetch(`${API_BASE}/reviews`, {
     signal: AbortSignal.timeout(8000),
   });
   if (res.ok) {
     const json = await res.json();
     if (json.success && Array.isArray(json.data)) {
-      reviews = json.data.map((r: any) => ({
-        id: r.id,
-        customer: r.userName || 'Khách hàng',
-        product: r.productName || r.productSlug || 'Sản phẩm',
-        rating: r.rating || 5,
-        comment: r.comment || '',
-        date: new Date(r.createdAt).toLocaleDateString('vi-VN'),
-        status: r.isApproved ? 'Đã duyệt' : 'Chờ duyệt',
-        statusColor: r.isApproved ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-amber-100 text-amber-800 border-amber-300',
-        adminReply: r.adminReply || '',
-      }));
+      reviews = json.data.map((r: any) => {
+        const isApproved = r.isActive !== undefined ? Boolean(r.isActive) : Boolean(r.isApproved);
+        return {
+          id: r.id,
+          customer: r.customer || r.userName || 'Khách hàng',
+          avatar: resolveAvatarUrl(r.customerAvatar || r.avatar || null),
+          product: r.product || r.productName || r.productSlug || 'Sản phẩm',
+          rating: r.rating || 5,
+          comment: r.comment || '',
+          date: r.date || (r.createdAt ? new Date(r.createdAt).toLocaleDateString('vi-VN') : ''),
+          status: isApproved ? 'Đã duyệt' : 'Chờ duyệt',
+          statusColor: isApproved ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-amber-100 text-amber-800 border-amber-300',
+          adminReply: r.adminReply || '',
+        };
+      });
     }
   }
 } catch {
@@ -124,8 +140,18 @@ const avgRating = totalReviews > 0 ? (reviews.reduce((acc, r) => acc + r.rating,
               >
                 <td class="py-3 px-4">
                   <div class="flex items-center gap-2">
-                    <div class="h-7 w-7 rounded-full bg-walnut-900 text-sand-50 flex items-center justify-center font-bold text-[10px]">
-                      {r.customer.split(' ').map(n => n[0]).slice(-2).join('')}
+                    <div class="h-7 w-7 rounded-full bg-walnut-900 text-sand-50 flex items-center justify-center font-bold text-[10px] overflow-hidden shrink-0">
+                      {r.avatar ? (
+                        <img
+                          src={r.avatar}
+                          alt={r.customer}
+                          class="h-full w-full object-cover"
+                          referrerpolicy="no-referrer"
+                          onerror={`this.onerror=null; this.parentElement.textContent='${r.customer.split(' ').filter(Boolean).map(n => n[0]).slice(-2).join('').toUpperCase()}';`}
+                        />
+                      ) : (
+                        r.customer.split(' ').filter(Boolean).map(n => n[0]).slice(-2).join('').toUpperCase()
+                      )}
                     </div>
                     <span class="font-bold text-walnut-900">{r.customer}</span>
                   </div>
@@ -339,10 +365,14 @@ const avgRating = totalReviews > 0 ? (reviews.reduce((acc, r) => acc + r.rating,
       approveBtn?.addEventListener('click', async (e) => {
         e.preventDefault();
         if (!id) return;
+        const token = localStorage.getItem('admin_token') || localStorage.getItem('auth_token');
         try {
           const res = await fetch(`${import.meta.env.PUBLIC_API_URL}/reviews/${id}/status`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
             body: JSON.stringify({ status: true }),
           });
           const json = await res.json();
@@ -380,13 +410,17 @@ const avgRating = totalReviews > 0 ? (reviews.reduce((acc, r) => acc + r.rating,
       hideBtn?.addEventListener('click', async (e) => {
         e.preventDefault();
         if (!id) return;
-        const isCurrentlyHidden = row.dataset.status === 'Đã ẩn';
-        const targetActive = isCurrentlyHidden; // if hidden, unhide it
+        const isCurrentlyHidden = row.dataset.status === 'Đã ẩn' || row.dataset.status === 'Chờ duyệt';
+        const targetActive = isCurrentlyHidden; // if hidden/pending, approve/unhide it
+        const token = localStorage.getItem('admin_token') || localStorage.getItem('auth_token');
 
         try {
           const res = await fetch(`${import.meta.env.PUBLIC_API_URL}/reviews/${id}/status`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
             body: JSON.stringify({ status: targetActive }),
           });
           const json = await res.json();
@@ -437,9 +471,13 @@ const avgRating = totalReviews > 0 ? (reviews.reduce((acc, r) => acc + r.rating,
       }
 
       try {
+        const token = localStorage.getItem('admin_token') || localStorage.getItem('auth_token');
         const res = await fetch(`${import.meta.env.PUBLIC_API_URL}/reviews/${id}/reply`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
           body: JSON.stringify({ reply: replyText }),
         });
         const json = await res.json();

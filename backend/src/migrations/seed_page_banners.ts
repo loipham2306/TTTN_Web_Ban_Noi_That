@@ -35,7 +35,7 @@ async function seedBanners() {
     await prisma.banners.create({
       data: {
         title: 'TƯ VẤN PHONG THỦY & BÀI TRÍ NỘI THẤT',
-        subtitle: 'Ứng Dụng Trí Tuệ Nhân Tạo Gemini AI & Bát Trạch',
+        subtitle: 'Ứng Dụng Trí Tuệ Nhân Tạo & Bát Trạch Á Đông',
         description: 'Định hướng sinh khí tài lộc, phối hợp màu sắc ngũ hành và bài trí nội thất chuẩn phong thủy cho gia chủ.',
         image_url: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1920&q=80',
         link_url: '/phong-thuy',
