@@ -44,6 +44,34 @@ const upload = multer({
   },
 });
 
+const productAlbumStorage = multer.diskStorage({
+  destination: (req, _file, cb) => {
+    const albumDir = path.join(backendUploadsDir, 'products', req.params.slug);
+    try {
+      fs.mkdirSync(albumDir, { recursive: true });
+      cb(null, albumDir);
+    } catch (error) {
+      cb(error as Error, albumDir);
+    }
+  },
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+    cb(null, `image-${Date.now()}-${Math.round(Math.random() * 1e5)}${ext}`);
+  },
+});
+
+const productAlbumUpload = multer({
+  storage: productAlbumStorage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Chỉ chấp nhận tệp định dạng hình ảnh!'));
+    }
+  },
+});
+
 // Helper to copy file to frontend public directory
 const syncToFrontend = (filename: string) => {
   try {
@@ -56,6 +84,38 @@ const syncToFrontend = (filename: string) => {
     console.warn('Không thể sao chép tệp sang frontend public uploads:', err);
   }
 };
+
+// ================================================================
+// POST /api/upload/products/:slug
+// Add images to a product album (Yêu cầu quyền Admin)
+// ================================================================
+uploadRouter.post(
+  '/products/:slug',
+  verifyToken,
+  requireAdmin,
+  (req: Request, res: Response, next) => {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(req.params.slug)) {
+      return res.status(400).json({ success: false, message: 'Slug sản phẩm không hợp lệ.' });
+    }
+    next();
+  },
+  productAlbumUpload.array('images', 4),
+  (req: Request, res: Response) => {
+    const files = req.files as Express.Multer.File[];
+    if (!files || files.length === 0) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất một hình ảnh.' });
+    }
+
+    const albumPath = `/uploads/products/${req.params.slug}`;
+    const urls = files.map((file) => `${req.protocol}://${req.get('host')}${albumPath}/${file.filename}`);
+    return res.json({
+      success: true,
+      message: `Đã tải ${files.length} ảnh vào album sản phẩm!`,
+      albumPath,
+      urls,
+    });
+  },
+);
 
 // ================================================================
 // POST /api/upload
