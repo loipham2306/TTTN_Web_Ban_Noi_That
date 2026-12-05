@@ -6,6 +6,7 @@ export interface CartItem {
   thumbnail?: string;
   category?: string;
   maxStock?: number;
+  selected?: boolean;
 }
 
 export const CART_EVENT = 'cart:updated';
@@ -72,6 +73,7 @@ export const readKey = (key: string): CartItem[] => {
           thumbnail: item.thumbnail ? String(item.thumbnail) : undefined,
           category: item.category ? String(item.category) : undefined,
           maxStock: item.maxStock,
+          selected: item.selected !== false,
         };
       });
   } catch {
@@ -225,6 +227,7 @@ export const addToCart = (
       thumbnail: item.thumbnail,
       category: item.category,
       maxStock: limit,
+      selected: true,
     });
   }
 
@@ -289,6 +292,61 @@ export const clearCart = (): void => {
   writeKey(currentKey, []);
   writeKey(GUEST_KEY, []);
   window.dispatchEvent(new CustomEvent(CART_EVENT, { detail: [] }));
+};
+
+/**
+ * Đổi trạng thái chọn (tick) của một sản phẩm
+ */
+export const toggleItemSelect = (slug: string, selected: boolean): CartItem[] => {
+  const items = readCart();
+  const existing = items.find((entry) => entry.slug === slug);
+  if (existing) {
+    existing.selected = selected;
+    writeCart(items);
+  }
+  return items;
+};
+
+/**
+ * Chọn hoặc bỏ chọn tất cả sản phẩm trong giỏ
+ */
+export const toggleSelectAll = (selected: boolean): CartItem[] => {
+  const items = readCart();
+  items.forEach((entry) => {
+    entry.selected = selected;
+  });
+  writeCart(items);
+  return items;
+};
+
+/**
+ * Đọc danh sách các sản phẩm đang được tick chọn để mua
+ */
+export const readSelectedCart = (): CartItem[] => {
+  const items = readCart();
+  const selected = items.filter((entry) => entry.selected !== false);
+  // Nếu không có sản phẩm nào được chọn nhưng giỏ không rỗng, fallback về toàn bộ để không bị trống đơn
+  return selected;
+};
+
+/**
+ * Xóa các sản phẩm đã mua khỏi giỏ hàng (giữ lại các sản phẩm chưa tick chọn)
+ */
+export const removePurchasedItems = (purchasedSlugs: string[]): CartItem[] => {
+  if (!Array.isArray(purchasedSlugs) || purchasedSlugs.length === 0) return readCart();
+  const slugSet = new Set(purchasedSlugs);
+  const remaining = readCart().filter((entry) => !slugSet.has(entry.slug));
+  writeCart(remaining);
+  return remaining;
+};
+
+/**
+ * Xóa tất cả các sản phẩm đang được tick chọn
+ */
+export const removeSelectedItems = (): CartItem[] => {
+  const remaining = readCart().filter((entry) => entry.selected === false);
+  writeCart(remaining);
+  return remaining;
 };
 
 export const countItems = (items: CartItem[]): number =>

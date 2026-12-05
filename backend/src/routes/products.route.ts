@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { prisma } from '../config/prisma.js';
 import { optionalToken, verifyToken, requireAdmin } from '../middlewares/auth.middleware.js';
 import { getCache, setCache, invalidateCachePrefix } from '../utils/cache.js';
+import { resolveExistingUploadUrl } from '../utils/uploads.js';
 
 export const productsRouter = Router();
 
@@ -84,8 +85,11 @@ productsRouter.get('/', async (req: Request, res: Response) => {
     ]);
 
     const data = products.map((p) => {
-      const thumbnailImg = p.product_images.find((img) => img.is_thumbnail)?.image_url ?? p.product_images[0]?.image_url ?? null;
-      const allImages = p.product_images.map((img) => img.image_url);
+      const rawThumb = p.product_images.find((img) => img.is_thumbnail)?.image_url ?? p.product_images[0]?.image_url ?? null;
+      const allImages = p.product_images
+        .map((img) => resolveExistingUploadUrl(img.image_url))
+        .filter((u): u is string => Boolean(u));
+      const thumbnailImg = resolveExistingUploadUrl(rawThumb) ?? allImages[0] ?? null;
 
       return {
         id:          Number(p.id),
@@ -179,11 +183,13 @@ productsRouter.get('/:slug', async (req: Request, res: Response) => {
           stock:        v.stock_quantity,
           dimensions:   v.dimensions,
         })),
-        images: product.product_images.map((img) => ({
-          id:          Number(img.id),
-          url:         img.image_url,
-          isThumbnail: img.is_thumbnail,
-        })),
+        images: product.product_images
+          .map((img) => ({
+            id:          Number(img.id),
+            url:         resolveExistingUploadUrl(img.image_url),
+            isThumbnail: img.is_thumbnail,
+          }))
+          .filter((img): img is { id: number; url: string; isThumbnail: boolean } => Boolean(img.url)),
       },
     };
     setCache(cacheKey, payload, 45);

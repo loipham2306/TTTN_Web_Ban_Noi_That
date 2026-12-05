@@ -787,7 +787,7 @@ const nearbyProvinces = [
 </BaseLayout>
 
 <script>
-  import { readCart, clearCart, totalPrice, formatVnd } from '../../scripts/cart';
+  import { readCart, readSelectedCart, removePurchasedItems, clearCart, totalPrice, formatVnd } from '../../scripts/cart';
   import type { CartItem } from '../../scripts/cart';
   import { initAuthForm, required, email, phone, minLength } from '../../scripts/validate';
   import { readUser } from '../../scripts/auth';
@@ -795,6 +795,13 @@ const nearbyProvinces = [
   const initCheckout = () => {
     const root = document.querySelector<HTMLElement>('[data-checkout-root]');
     if (!root) return;
+
+    // Lấy các sản phẩm được tick chọn để thanh toán (nếu không có chọn riêng thì fallback về giỏ)
+    const getCheckoutItems = (): CartItem[] => {
+      const selected = readSelectedCart();
+      if (selected.length > 0) return selected;
+      return readCart();
+    };
 
     // RÀNG BUỘC BẮT BUỘC: Khách hàng PHẢI ĐĂNG NHẬP mới được đặt hàng
     const authUser = readUser();
@@ -1138,7 +1145,7 @@ const nearbyProvinces = [
         return;
       }
 
-      const items = readCart();
+      const items = getCheckoutItems();
       const subtotal = totalPrice(items);
       const selectedProvince = getEffectiveProvince();
 
@@ -1316,7 +1323,7 @@ const nearbyProvinces = [
     };
 
     const renderSummary = () => {
-      const items = readCart();
+      const items = getCheckoutItems();
 
       if (itemsEl) {
         itemsEl.textContent = '';
@@ -1428,7 +1435,7 @@ ${value('phone')}`,
 
       if (reviewItemsEl) {
         reviewItemsEl.textContent = '';
-        readCart().forEach((item) => reviewItemsEl.appendChild(buildRow(item)));
+        getCheckoutItems().forEach((item) => reviewItemsEl.appendChild(buildRow(item)));
       }
     };
 
@@ -1569,7 +1576,12 @@ ${value('phone')}`,
       if (timerInterval) clearInterval(timerInterval);
       if (redirectTimer) clearInterval(redirectTimer);
 
-      clearCart();
+      const purchasedSlugs = (extra?.items || lastOrderDetails?.items || []).map((it) => it.slug).filter(Boolean);
+      if (purchasedSlugs.length > 0) {
+        removePurchasedItems(purchasedSlugs);
+      } else {
+        clearCart();
+      }
       localStorage.removeItem('cart_coupon');
 
       // 1. Lưu mã đơn hàng vào danh sách đơn gần đây để trang Lịch sử đơn hàng luôn hiển thị
@@ -1827,9 +1839,9 @@ ${value('phone')}`,
       const data = new FormData(form);
       const value = (key: string) => String(data.get(key) ?? '').trim();
 
-      const items = readCart();
+      const items = getCheckoutItems();
       if (items.length === 0) {
-        alert('Giỏ hàng của bạn đang trống.');
+        alert('Giỏ hàng của bạn đang trống hoặc chưa có sản phẩm nào được chọn.');
         return;
       }
 
@@ -1931,7 +1943,7 @@ ${value('phone')}`,
     };
 
     const refresh = () => {
-      const hasItems = readCart().length > 0;
+      const hasItems = getCheckoutItems().length > 0;
       emptyEl?.classList.toggle('hidden', hasItems);
       contentEl?.classList.toggle('hidden', !hasItems);
       if (hasItems) renderSummary();
@@ -2029,7 +2041,7 @@ ${value('phone')}`,
 
     const renderCouponModalList = () => {
       if (!couponModalList) return;
-      const items = readCart();
+      const items = getCheckoutItems();
       const subtotal = totalPrice(items);
 
       if (allAvailableCoupons.length === 0) {
@@ -2188,7 +2200,7 @@ ${value('phone')}`,
 
           if (allAvailableCoupons.length > 0 && quickCouponsContainer) {
             quickCouponsContainer.classList.remove('hidden');
-            const items = readCart();
+            const items = getCheckoutItems();
             const subtotal = totalPrice(items);
             const eligibleCount = allAvailableCoupons.filter((c) => subtotal >= (Number(c.minOrderValue) || 0)).length;
             if (couponAvailableCount) couponAvailableCount.textContent = String(eligibleCount);

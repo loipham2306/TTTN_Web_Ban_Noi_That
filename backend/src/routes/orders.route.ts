@@ -1,4 +1,6 @@
 import { Router, Request, Response } from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
 import { prisma } from '../config/prisma.js';
 import { verifyToken, requireAdmin, requireAdminOrInternal, optionalToken, AuthUserPayload } from '../middlewares/auth.middleware.js';
 import jwt from 'jsonwebtoken';
@@ -23,6 +25,31 @@ export function extractCancelReason(order: { order_status?: string | null; selle
     }
   }
   return 'Đơn hàng đã được hủy theo yêu cầu.';
+}
+
+/**
+ * Kiểm tra file ảnh /uploads/ có còn tồn tại trên ổ đĩa không để tránh trả về URL 404
+ */
+function resolveOrderItemImageUrl(rawUrl?: string | null, productName?: string | null): string | null {
+  const candidate =
+    rawUrl ||
+    (productName && productName.toLowerCase().includes('charm')
+      ? 'http://localhost:4000/uploads/prod-mohinh-1792641014106-54374.jpg'
+      : null);
+
+  if (!candidate) return null;
+
+  const uploadsIdx = candidate.indexOf('/uploads/');
+  if (uploadsIdx !== -1) {
+    const relPath = candidate.slice(uploadsIdx + '/uploads/'.length).split('?')[0];
+    const backendFile = path.join(process.cwd(), 'uploads', relPath);
+    const frontendFile = path.resolve(process.cwd(), '..', 'frontend', 'public', 'uploads', relPath);
+    if (!fs.existsSync(backendFile) && !fs.existsSync(frontendFile)) {
+      return null;
+    }
+  }
+
+  return candidate;
 }
 
 // POST /api/orders - Tạo đơn hàng mới
@@ -566,8 +593,7 @@ ordersRouter.get('/my-orders', verifyToken, async (req: Request, res: Response) 
         name: it.product_name,
         slug: it.products?.slug ?? null,
         sku: it.sku,
-        imageUrl: it.products?.product_images?.[0]?.image_url
-          || (it.product_name && it.product_name.toLowerCase().includes('charm') ? 'http://localhost:4000/uploads/prod-mohinh-1792641014106-54374.jpg' : null),
+        imageUrl: resolveOrderItemImageUrl(it.products?.product_images?.[0]?.image_url, it.product_name),
         qty: it.quantity,
         price: Number(it.unit_price),
         total: Number(it.total_price),
@@ -828,9 +854,12 @@ ordersRouter.get('/analytics', requireAdminOrInternal, async (_req: Request, res
         // Lưu thống kê sản phẩm
         const prodKey = item.product_id ? String(item.product_id) : (item.sku || item.product_name);
         const prodName = item.products?.name || item.product_name;
-        const thumbnail = item.products?.product_images?.find((img) => img.is_thumbnail)?.image_url
-          || item.products?.product_images?.[0]?.image_url
-          || null;
+        const thumbnail = resolveOrderItemImageUrl(
+          item.products?.product_images?.find((img) => img.is_thumbnail)?.image_url
+            || item.products?.product_images?.[0]?.image_url
+            || null,
+          prodName
+        );
         const category = item.products?.categories?.name || 'Nội thất';
 
         if (!productProfitMap[prodKey]) {
@@ -1226,8 +1255,7 @@ ordersRouter.get('/:code', optionalToken, async (req: Request, res: Response) =>
           name: it.product_name,
           slug: it.products?.slug ?? null,
           sku: it.sku,
-          imageUrl: it.products?.product_images?.[0]?.image_url
-            || (it.product_name && it.product_name.toLowerCase().includes('charm') ? 'http://localhost:4000/uploads/prod-mohinh-1792641014106-54374.jpg' : null),
+          imageUrl: resolveOrderItemImageUrl(it.products?.product_images?.[0]?.image_url, it.product_name),
           qty: it.quantity,
           price: Number(it.unit_price),
           total: Number(it.total_price),

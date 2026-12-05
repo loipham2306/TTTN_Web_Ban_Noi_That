@@ -7,25 +7,26 @@ import { CONTACT } from '../data/contact';
 
 // 1. Dữ liệu tĩnh dự phòng cho "Mua theo không gian" (nếu Admin chưa có)
 const defaultSpaces = [
-  { name: 'Phòng khách', href: '/san-pham?khong-gian=phong-khach', image: 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80' },
-  { name: 'Phòng ăn', href: '/san-pham?khong-gian=phong-an', image: 'https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=800&q=80' },
-  { name: 'Phòng ngủ', href: '/san-pham?khong-gian=phong-ngu', image: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=800&q=80' },
-  { name: 'Làm việc', href: '/san-pham?khong-gian=lam-viec', image: 'https://images.unsplash.com/photo-1524758631624-e2822e304c36?auto=format&fit=crop&w=800&q=80' },
-  { name: 'Chiếu sáng', href: '/san-pham?khong-gian=chieu-sang', image: 'https://images.unsplash.com/photo-1513506003901-1e6a229e2d15?auto=format&fit=crop&w=800&q=80' },
-  { name: 'Ngoài trời', href: '/san-pham?khong-gian=ngoai-troi', image: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80' },
+  { name: 'Phòng khách', href: '/san-pham?khong-gian=phong-khach', image: '/images/timeline-2023.avif' },
+  { name: 'Phòng ăn', href: '/san-pham?khong-gian=phong-an', image: '/images/banners/dining.jpg' },
+  { name: 'Phòng ngủ', href: '/san-pham?khong-gian=phong-ngu', image: '/images/banners/bedroom.jpg' },
+  { name: 'Làm việc', href: '/san-pham?khong-gian=lam-viec', image: '/images/banners/workspace.jpg' },
+  { name: 'Chiếu sáng', href: '/san-pham?khong-gian=chieu-sang', image: '/images/banners/lighting.jpg' },
+  { name: 'Ngoài trời', href: '/san-pham?khong-gian=ngoai-troi', image: '/images/banners/outdoor-banner.jpg' },
 ];
 
 // 2. Dữ liệu tĩnh dự phòng cho "Không gian thực tế" (nếu Admin chưa có)
 const defaultProjects = [
-  { title: 'Căn hộ trung tâm', image: 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=800&q=80' },
-  { title: 'Nhà phố hiện đại', image: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=800&q=80' },
-  { title: 'Biệt thự ven sông', image: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=800&q=80' },
-  { title: 'Khách sạn boutique', image: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80' },
+  { title: 'Căn hộ trung tâm', image: '/images/banners/showcase-apartment.jpg' },
+  { title: 'Nhà phố hiện đại', image: '/images/banners/showcase-townhouse.jpg' },
+  { title: 'Biệt thự ven sông', image: '/images/banners/showcase-villa.jpg' },
+  { title: 'Khách sạn boutique', image: '/images/banners/showcase-hotel.jpg' },
 ];
 
 let spaces = defaultSpaces;
 let projects = defaultProjects;
 let liveProducts = fallbackProducts;
+let storyImage = '/images/artisan-story.avif';
 
 try {
   // Gọi API lấy dữ liệu Không gian từ bảng banners (position = 'space')
@@ -83,6 +84,16 @@ try {
   }
 } catch {}
 
+try {
+  const resStory = await fetch('http://localhost:4000/api/banners?position=story&activeOnly=true', { signal: AbortSignal.timeout(8000) });
+  if (resStory.ok) {
+    const json = await resStory.json();
+    if (json.success && Array.isArray(json.data) && json.data.length > 0 && json.data[0].imageUrl) {
+      storyImage = json.data[0].imageUrl;
+    }
+  }
+} catch {}
+
 const featured = liveProducts.slice(0, 8);
 ---
 <BaseLayout title="Nội Thất Cao Cấp - Trang chủ">
@@ -100,7 +111,7 @@ const featured = liveProducts.slice(0, 8);
           <img src={s.image} alt={s.name} class="block aspect-[4/3] w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
           <div class="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors"></div>
           <span class="absolute inset-0 flex items-center justify-center">
-            <span class="bg-sand-50/95 px-6 py-2.5 text-xs font-medium uppercase tracking-[0.2em] text-walnut-900 shadow-sm backdrop-blur rounded-sm group-hover:bg-walnut-900 group-hover:text-sand-50 transition-colors">
+            <span class="rounded-sm border border-white/50 bg-sand-50/55 px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-walnut-900 shadow-lg backdrop-blur-md transition-all duration-300 group-hover:border-walnut-900/90 group-hover:bg-walnut-900/90 group-hover:text-sand-50">
               {s.name}
             </span>
           </span>
@@ -132,7 +143,7 @@ const featured = liveProducts.slice(0, 8);
   <section id="cau-chuyen" class="mx-auto grid max-w-7xl scroll-mt-28 items-center gap-8 lg:gap-14 px-4 py-6 sm:py-8 lg:py-10 lg:grid-cols-12">
     <div class="relative group aspect-[1.08/1] sm:aspect-[1.12/1] w-full max-h-[460px] lg:max-h-[480px] overflow-hidden rounded border border-walnut-900/10 shadow-md lg:col-span-7">
       <img
-        src="https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1200&q=80"
+        src={storyImage}
         alt="Chế tác nội thất thủ công KTUFA"
         class="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
         loading="lazy"

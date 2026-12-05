@@ -353,7 +353,7 @@ if (topSellingProducts.length === 0 && liveOrders.length > 0) {
                     #{idx + 1}
                   </div>
                   {p.thumbnail ? (
-                    <img src={p.thumbnail} alt={p.name} class="w-10 h-10 object-cover rounded border border-walnut-900/10 shrink-0" />
+                    <img src={p.thumbnail} alt={p.name} class="w-10 h-10 object-cover rounded border border-walnut-900/10 shrink-0" onerror="this.onerror=null; this.src='/images/product-default.jpg';" />
                   ) : (
                     <div class="w-10 h-10 rounded bg-[#173524]/10 text-[#173524] flex items-center justify-center shrink-0">
                       <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
