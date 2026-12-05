@@ -110,6 +110,7 @@ npm run dev
 ### B. Phía Quản Trị Viên (Admin Dashboard):
 - **Tổng quan**: Báo cáo KPI, biểu đồ doanh thu tuần, cơ cấu danh mục.
 - **Quản lý**: CRUD Sản phẩm (kèm tải ảnh), Đơn hàng & vận chuyển, Danh mục, Khách hàng, Nhân viên, Lịch sử Phong Thủy.
+- **Ảnh sản phẩm**: Tải 4 ảnh thật (1 ảnh chính, 3 ảnh chi tiết) trong màn hình sản phẩm; backend lưu theo album `backend/uploads/products/<slug>` và lưu đường dẫn ảnh vào dữ liệu sản phẩm.
 - **Tiếp thị**: Mã giảm giá, Đánh giá sản phẩm, Chiến dịch Email & Thông báo, Báo cáo tài chính.
 - **Hệ thống**: Cấu hình showroom, chính sách giao hàng, kiểm tra kết nối MySQL.
 

@@ -498,9 +498,9 @@ const stats = [
                 </div>
               </div>
 
-              <!-- CỘT 2: ẢNH CHI TIẾT (TỐI ĐA 3 ẢNH) -->
+              <!-- CỘT 2: ẢNH CHI TIẾT (3 ẢNH) -->
               <div>
-                <label class="block text-[11px] font-bold uppercase tracking-wider text-walnut-800 mb-1.5">Ảnh chi tiết (Tối đa 3 ảnh)</label>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-walnut-800 mb-1.5">Ảnh chi tiết (3 ảnh, tổng cộng 4 ảnh/sản phẩm)</label>
                 <input 
                   type="file" 
                   id="prod-detail-img-file" 
@@ -619,7 +619,6 @@ const stats = [
     const mainUploadSpinner = document.getElementById('main-upload-spinner') as HTMLElement;
     const mainPreviewWrapper = document.getElementById('main-preview-wrapper') as HTMLElement;
     const mainPreview = document.getElementById('main-dropzone-preview') as HTMLImageElement;
-    const mainImgUrlInput = document.getElementById('prod-main-img-url') as HTMLInputElement;
     const btnChangeMainImg = document.getElementById('btn-change-main-img') as HTMLElement;
     const btnRemoveMainImg = document.getElementById('btn-remove-main-img') as HTMLElement;
     const uploadStatusBadge = document.getElementById('upload-status-badge') as HTMLElement;
@@ -629,6 +628,7 @@ const stats = [
 
     let currentUploadedMainUrl = '';
     let currentDetailImages: string[] = [];
+    let productAlbumSlug = '';
 
     // Helper render ảnh chi tiết
     const renderDetailPreviews = (urls: string[]) => {
@@ -641,7 +641,7 @@ const stats = [
         const thumb = document.createElement('div');
         thumb.className = 'relative h-20 rounded border border-walnut-900/15 overflow-hidden group bg-white shadow-xs';
         thumb.innerHTML = `
-          <img src="${url}" alt="Ảnh chi tiết ${index + 1}" class="w-full h-full object-cover" onerror="this.src='https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=400&q=80'" />
+          <img src="${url}" alt="Ảnh chi tiết ${index + 1}" class="w-full h-full object-cover" />
           <button type="button" class="absolute top-1 right-1 h-5 w-5 rounded-full bg-black/75 hover:bg-danger-600 text-white flex items-center justify-center text-xs font-bold transition-colors cursor-pointer" title="Xóa ảnh này">
             &times;
           </button>
@@ -667,20 +667,14 @@ const stats = [
       mainImgFileInput?.click();
     });
 
-    const mainImgError = document.getElementById('prod-main-img-error') as HTMLElement | null;
-
     mainPreview.onload = () => {
       if (mainPreview.src && !mainPreview.src.endsWith('/admin/san-pham') && mainPreview.src !== window.location.href) {
-        mainImgError?.classList.add('hidden');
         mainPreviewWrapper?.classList.remove('hidden');
         mainPlaceholder?.classList.add('hidden');
       }
     };
 
     mainPreview.onerror = () => {
-      if (mainImgUrlInput && mainImgUrlInput.value.trim()) {
-        mainImgError?.classList.remove('hidden');
-      }
       mainPreviewWrapper?.classList.add('hidden');
       mainPlaceholder?.classList.remove('hidden');
     };
@@ -690,25 +684,8 @@ const stats = [
       currentUploadedMainUrl = '';
       mainPreview.src = '';
       mainImgFileInput.value = '';
-      if (mainImgUrlInput) mainImgUrlInput.value = '';
-      mainImgError?.classList.add('hidden');
       mainPreviewWrapper?.classList.add('hidden');
       mainPlaceholder?.classList.remove('hidden');
-    });
-
-    // Handle Direct URL Input
-    mainImgUrlInput?.addEventListener('input', () => {
-      const val = mainImgUrlInput.value.trim();
-      mainImgError?.classList.add('hidden');
-      if (val) {
-        currentUploadedMainUrl = val;
-        mainPreview.src = val;
-      } else {
-        currentUploadedMainUrl = '';
-        mainPreview.src = '';
-        mainPreviewWrapper?.classList.add('hidden');
-        mainPlaceholder?.classList.remove('hidden');
-      }
     });
 
     const getAuthHeaders = (contentType = 'application/json') => {
@@ -719,10 +696,17 @@ const stats = [
       return h;
     };
 
+    const getProductAlbumSlug = () => {
+      const currentSlug = (document.getElementById('prod-slug') as HTMLInputElement).value.trim();
+      if (!productAlbumSlug && currentSlug) productAlbumSlug = currentSlug;
+      return productAlbumSlug;
+    };
+
     // Upload file function
     const uploadMainFile = async (file: File) => {
       // Immediate local preview
       const localUrl = URL.createObjectURL(file);
+      currentUploadedMainUrl = '';
       mainPreview.src = localUrl;
       mainPlaceholder?.classList.add('hidden');
       mainPreviewWrapper?.classList.add('hidden');
@@ -730,25 +714,30 @@ const stats = [
       if (uploadStatusBadge) uploadStatusBadge.classList.remove('hidden');
 
       try {
+        const slug = getProductAlbumSlug();
+        if (!slug) {
+          showToast('Vui lòng nhập slug sản phẩm trước khi tải ảnh.');
+          return;
+        }
         const formData = new FormData();
-        formData.append('image', file);
+        formData.append('images', file);
         const token = localStorage.getItem('admin_token') || localStorage.getItem('auth_token') || '';
-        const res = await fetch(`${import.meta.env.PUBLIC_API_URL}/upload`, {
+        const apiUrl = import.meta.env.PUBLIC_API_URL || 'http://localhost:4000/api';
+        const res = await fetch(`${apiUrl}/upload/products/${encodeURIComponent(slug)}`, {
           method: 'POST',
           headers: token ? { 'Authorization': `Bearer ${token}` } : {},
           body: formData,
         });
         const json = await res.json();
-        if (json.success && json.url) {
-          currentUploadedMainUrl = json.url;
-          mainPreview.src = json.url;
-          if (mainImgUrlInput) mainImgUrlInput.value = json.url;
-          showToast('Đã tải và lưu ảnh lên máy chủ thành công!');
+        if (res.ok && json.success && Array.isArray(json.urls) && json.urls[0]) {
+          currentUploadedMainUrl = json.urls[0];
+          mainPreview.src = json.urls[0];
+          showToast('Đã tải ảnh vào album sản phẩm trên backend!');
         } else {
-          showToast('Không thể lưu ảnh lên máy chủ. Hãy kiểm tra kết nối backend!');
+          showToast(json.message || 'Không thể lưu ảnh lên máy chủ. Hãy kiểm tra kết nối backend!');
           // Giữ preview cục bộ nhưng KHÔNG lưu base64 vào currentUploadedMainUrl
         }
-      } catch (err) {
+      } catch {
         showToast('Backend offline! Không thể tải ảnh lên máy chủ.');
       } finally {
         mainUploadSpinner?.classList.add('hidden');
@@ -795,6 +784,13 @@ const stats = [
           return;
         }
 
+        const slug = getProductAlbumSlug();
+        if (!slug) {
+          showToast('Vui lòng nhập slug sản phẩm trước khi tải ảnh.');
+          detailImgFileInput.value = '';
+          return;
+        }
+
         const maxFiles = Math.min(files.length, remainingSlots);
 
         // Hiển thị trạng thái đang tải
@@ -810,21 +806,24 @@ const stats = [
             formData.append('images', files[i]);
           }
           const token = localStorage.getItem('admin_token') || localStorage.getItem('auth_token') || '';
-          const res = await fetch(`${import.meta.env.PUBLIC_API_URL}/upload/multiple`, {
+          const apiUrl = import.meta.env.PUBLIC_API_URL || 'http://localhost:4000/api';
+          const res = await fetch(`${apiUrl}/upload/products/${encodeURIComponent(slug)}`, {
             method: 'POST',
             headers: token ? { 'Authorization': `Bearer ${token}` } : {},
             body: formData,
           });
           const json = await res.json();
-          if (json.success && Array.isArray(json.urls)) {
+          if (res.ok && json.success && Array.isArray(json.urls)) {
             currentDetailImages = [...currentDetailImages, ...json.urls].slice(0, 3);
             renderDetailPreviews(currentDetailImages);
             showToast(`Đã thêm ${json.urls.length} ảnh chi tiết!`);
           } else {
             renderDetailPreviews(currentDetailImages);
+            showToast(json.message || 'Không thể lưu ảnh chi tiết vào backend.');
           }
         } catch {
           renderDetailPreviews(currentDetailImages);
+          showToast('Backend không kết nối được. Ảnh chi tiết chưa được lưu.');
         }
         detailImgFileInput.value = '';
       }
@@ -927,11 +926,10 @@ const stats = [
       // Reset image preview
       currentUploadedMainUrl = '';
       currentDetailImages = [];
+      productAlbumSlug = '';
       mainPreview.src = '';
       mainImgFileInput.value = '';
       detailImgFileInput.value = '';
-      if (mainImgUrlInput) mainImgUrlInput.value = '';
-      mainImgError?.classList.add('hidden');
       mainPreviewWrapper?.classList.add('hidden');
       mainUploadSpinner?.classList.add('hidden');
       mainPlaceholder?.classList.remove('hidden');
@@ -1008,6 +1006,10 @@ const stats = [
       }
       const desc = (document.getElementById('prod-desc') as HTMLTextAreaElement).value.trim();
       const mainImgSrc = currentUploadedMainUrl || '';
+      if (!currentUploadedMainUrl || currentDetailImages.length !== 3) {
+        showToast('Mỗi sản phẩm cần đủ 4 ảnh: 1 ảnh chính và 3 ảnh chi tiết.');
+        return;
+      }
       const CAT_MAP: Record<string, number> = { 'sofa': 1, 'ban-an': 2, 'ghe': 3, 'giuong': 4, 'tu-ke': 5, 'den': 6, 'trang-tri': 7 };
       const API = (import.meta.env.PUBLIC_API_URL || 'http://localhost:4000/api');
 
@@ -1264,6 +1266,7 @@ const stats = [
         modalTitle.textContent = 'Chỉnh sửa sản phẩm';
         (document.getElementById('form-mode') as HTMLInputElement).value = 'edit';
         (document.getElementById('form-original-slug') as HTMLInputElement).value = rowEl.dataset.slug ?? '';
+        productAlbumSlug = rowEl.dataset.slug ?? '';
 
         (document.getElementById('prod-name') as HTMLInputElement).value = rowEl.dataset.name ?? '';
         (document.getElementById('prod-slug') as HTMLInputElement).value = rowEl.dataset.slug ?? '';
@@ -1283,13 +1286,11 @@ const stats = [
         if (currentImg && currentImg.trim() !== '' && !currentImg.includes('broken')) {
           currentUploadedMainUrl = currentImg;
           mainPreview.src = currentImg;
-          if (mainImgUrlInput) mainImgUrlInput.value = currentImg;
           mainPreviewWrapper?.classList.remove('hidden');
           mainPlaceholder?.classList.add('hidden');
         } else {
           currentUploadedMainUrl = '';
           mainPreview.src = '';
-          if (mainImgUrlInput) mainImgUrlInput.value = '';
           mainPreviewWrapper?.classList.add('hidden');
           mainPlaceholder?.classList.remove('hidden');
         }
@@ -1297,7 +1298,6 @@ const stats = [
         detailImgFileInput.value = '';
         currentDetailImages = [];
         renderDetailPreviews([]);
-        mainImgError?.classList.add('hidden');
 
         modal.classList.remove('hidden');
 

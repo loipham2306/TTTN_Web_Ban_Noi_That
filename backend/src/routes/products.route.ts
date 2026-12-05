@@ -5,6 +5,20 @@ import { getCache, setCache, invalidateCachePrefix } from '../utils/cache.js';
 
 export const productsRouter = Router();
 
+const hasFourProductImages = (imageUrl: unknown, detailImages: unknown): detailImages is string[] => {
+  if (
+    typeof imageUrl !== 'string' ||
+    !imageUrl.trim() ||
+    !Array.isArray(detailImages) ||
+    detailImages.length !== 3 ||
+    detailImages.some((url: unknown) => typeof url !== 'string' || !url.trim())
+  ) {
+    return false;
+  }
+
+  return new Set([imageUrl, ...detailImages].map((url) => url.trim())).size === 4;
+};
+
 // ================================================================
 // GET /api/products
 // Query: ?category=sofa&minPrice=0&maxPrice=50000000&page=1&limit=12
@@ -243,6 +257,9 @@ productsRouter.post('/', verifyToken, requireAdmin, async (req: Request, res: Re
     if (!name || !slug || !categoryId || !price) {
       return res.status(400).json({ success: false, message: 'Vui long dien day du ten, slug, danh muc va gia.' });
     }
+    if (!hasFourProductImages(imageUrl, detailImages)) {
+      return res.status(400).json({ success: false, message: 'Mỗi sản phẩm cần đúng 4 ảnh khác nhau: 1 ảnh chính và 3 ảnh chi tiết.' });
+    }
 
     // Check slug unique
     const existing = await prisma.products.findFirst({ where: { slug } });
@@ -311,6 +328,11 @@ productsRouter.put('/:id', verifyToken, requireAdmin, async (req: Request, res: 
 
     const product = await prisma.products.findFirst({ where: { id } });
     if (!product) return res.status(404).json({ success: false, message: 'Khong tim thay san pham.' });
+    if (imageUrl !== undefined || detailImages !== undefined) {
+      if (!hasFourProductImages(imageUrl, detailImages)) {
+        return res.status(400).json({ success: false, message: 'Mỗi sản phẩm cần đúng 4 ảnh khác nhau: 1 ảnh chính và 3 ảnh chi tiết.' });
+      }
+    }
 
     await prisma.products.update({
       where: { id },
