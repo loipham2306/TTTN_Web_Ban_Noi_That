@@ -7,7 +7,7 @@ export const DEFAULT_POLICY_BANNERS = [
     description:
       'Mỗi tuyệt tác nội thất KTUFA đều được cam kết đồng hành dài lâu, giữ trọn vẻ đẹp nguyên bản và sự an tâm cho gia chủ.',
     image_url:
-      'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1920&q=85',
+      '/images/showcase-ciputra.avif',
     link_url: '/chinh-sach-bao-hanh#noi-dung',
     button_text: 'Xem điều khoản bảo hành',
     position: 'chinh-sach-bao-hanh',
@@ -20,7 +20,7 @@ export const DEFAULT_POLICY_BANNERS = [
     description:
       'Cước phí minh bạch theo 3 vùng giao nhận. Đội ngũ KTUFA bọc lót 3 lớp chuyên nghiệp và lắp đặt hoàn thiện ngay tại nhà.',
     image_url:
-      'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1920&q=85',
+      '/images/banners/outdoor-banner.jpg',
     link_url: '/chinh-sach-van-chuyen#noi-dung',
     button_text: 'Xem biểu phí & quy trình',
     position: 'chinh-sach-van-chuyen',
@@ -33,7 +33,7 @@ export const DEFAULT_POLICY_BANNERS = [
     description:
       'Đa dạng lựa chọn từ chuyển khoản VietQR tự động, thanh toán khi nhận hàng đến trả góp 0% giúp bạn dễ dàng sở hữu không gian mơ ước.',
     image_url:
-      'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1920&q=85',
+      '/images/timeline-2026.avif',
     link_url: '/huong-dan-thanh-toan#noi-dung',
     button_text: 'Xem hình thức thanh toán',
     position: 'huong-dan-thanh-toan',

@@ -16,7 +16,7 @@ const namHienTai = new Date().getFullYear();
     fallbackTitle="Tư Vấn Phong Thủy & Bài Trí Nội Thất"
     fallbackSubtitle="Ứng Dụng Trí Tuệ Nhân Tạo & Bát Trạch Á Đông"
     fallbackDescription="Nhập năm sinh và loại không gian bạn đang hoàn thiện. Hệ thống AI kết hợp thuật toán Bát Trạch Á Đông sẽ luận giải chi tiết hướng kê đồ, màu sắc hợp mệnh và gợi ý những món nội thất phù hợp nhất từ cửa hàng."
-    fallbackImage="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1920&q=80"
+    fallbackImage="/images/banner-tai-khoan.avif"
     breadcrumbs={[
       { label: 'Trang chủ', href: '/' },
       { label: 'Phong thủy AI' }
@@ -519,7 +519,7 @@ const namHienTai = new Date().getFullYear();
       result.sanPhamGoiY.forEach((prod) => {
         const card = document.createElement('div');
         card.className = 'group flex flex-col justify-between rounded-xl border border-walnut-900/10 bg-white p-3 shadow-xs hover:shadow-md transition-all';
-        const imgUrl = (prod as any).image || (prod as any).thumbnail || 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=600&q=80';
+        const imgUrl = (prod as any).image || (prod as any).thumbnail || '/images/product-default.jpg';
         card.innerHTML = `
           <div>
             <div class="aspect-[4/3] w-full overflow-hidden rounded-lg bg-sand-100 flex items-center justify-center">

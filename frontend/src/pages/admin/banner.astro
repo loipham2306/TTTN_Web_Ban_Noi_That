@@ -38,7 +38,7 @@ if (!banners.some((b) => b.position === 've-chung-toi')) {
     title: 'VỀ CHÚNG TÔI — KTUFA',
     subtitle: 'Hành Trình Kiến Tạo Không Gian Sống Đẳng Cấp',
     description: 'Tuyển chọn vật liệu tự nhiên thượng hạng, chế tác thủ công tinh xảo và triết lý phong thủy Á Đông kiến tạo kiệt tác không gian sống.',
-    imageUrl: 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1920&q=80',
+    imageUrl: '/images/banner-tai-khoan.avif',
     linkUrl: '/ve-chung-toi#cau-chuyen',
     buttonText: 'Khám phá ngay',
     position: 've-chung-toi',
@@ -326,7 +326,7 @@ const policyBanners = baoHanhBanners + vanChuyenBanners + thanhToanBanners;
               alt={b.title} 
               class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
               loading="lazy"
-              onerror="this.src='https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80'"
+              onerror="this.src='/images/banner-tai-khoan.avif'"
             />
             <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 pointer-events-none"></div>
             
@@ -645,7 +645,7 @@ const policyBanners = baoHanhBanners + vanChuyenBanners + thanhToanBanners;
                 <div class="aspect-video w-full rounded border border-walnut-900/10 bg-sand-200 overflow-hidden relative shadow-inner">
                   <img 
                     id="banner-preview-img" 
-                    src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80" 
+                    src="/images/banner-tai-khoan.avif" 
                     alt="Xem trước" 
                     class="h-full w-full object-cover"
                   />
@@ -765,7 +765,7 @@ const policyBanners = baoHanhBanners + vanChuyenBanners + thanhToanBanners;
     formDesc.value = 'Tuyển chọn vật liệu tự nhiên thượng hạng, chế tác thủ công tinh xảo và triết lý phong thủy Á Đông kiến tạo kiệt tác không gian sống.';
     formLink.value = '/ve-chung-toi#cau-chuyen';
     formBtnText.value = 'Khám phá ngay';
-    formImageUrl.value = 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1920&q=80';
+    formImageUrl.value = '/images/banner-tai-khoan.avif';
     if (previewImg) previewImg.src = formImageUrl.value;
   });
 
@@ -780,7 +780,7 @@ const policyBanners = baoHanhBanners + vanChuyenBanners + thanhToanBanners;
     formDesc.value = 'Lưu sản phẩm yêu thích, theo dõi đơn hàng vận chuyển theo thời gian thực và nhận ưu đãi đặc quyền dành riêng cho hội viên.';
     formLink.value = '/san-pham';
     formBtnText.value = 'Khám phá bộ sưu tập';
-    formImageUrl.value = 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1400&q=85';
+    formImageUrl.value = '/images/showcase-ciputra.avif';
     if (previewImg) previewImg.src = formImageUrl.value;
   });
 
