@@ -13,6 +13,8 @@ export interface Product {
   isNew?: boolean;
   image?: string;
   thumbnail?: string;
+  rating?: number;
+  reviewCount?: number;
 }
 
 export const categories: { key: string; label: string }[] = [

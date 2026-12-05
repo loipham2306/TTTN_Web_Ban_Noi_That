@@ -84,12 +84,37 @@ productsRouter.get('/', async (req: Request, res: Response) => {
       prisma.products.count({ where }),
     ]);
 
+    const productIds = products.map((p) => p.id);
+    const reviewStats = productIds.length > 0
+      ? await prisma.reviews.groupBy({
+          by: ['product_id'],
+          where: {
+            product_id: { in: productIds },
+            status: true,
+          },
+          _avg: { rating: true },
+          _count: { id: true },
+        })
+      : [];
+
+    const reviewMap = new Map<string, { rating: number; reviewCount: number }>();
+    for (const stat of reviewStats) {
+      const count = Number(stat._count.id || 0);
+      const avg = count > 0 && stat._avg.rating !== null
+        ? Number(Number(stat._avg.rating).toFixed(1))
+        : 5.0;
+      reviewMap.set(stat.product_id.toString(), { rating: avg, reviewCount: count });
+    }
+
     const data = products.map((p) => {
       const rawThumb = p.product_images.find((img) => img.is_thumbnail)?.image_url ?? p.product_images[0]?.image_url ?? null;
       const allImages = p.product_images
         .map((img) => resolveExistingUploadUrl(img.image_url))
         .filter((u): u is string => Boolean(u));
       const thumbnailImg = resolveExistingUploadUrl(rawThumb) ?? allImages[0] ?? null;
+      const revStat = reviewMap.get(p.id.toString());
+      const reviewCount = revStat?.reviewCount ?? 0;
+      const rating = reviewCount > 0 ? revStat!.rating : 5.0;
 
       return {
         id:          Number(p.id),
@@ -108,6 +133,8 @@ productsRouter.get('/', async (req: Request, res: Response) => {
         warranty:    p.brand || '24 tháng',
         dimensions:  p.product_variants[0]?.dimensions || 'Kích thước tiêu chuẩn',
         shortDescription: p.short_description,
+        rating,
+        reviewCount,
       };
     });
 
@@ -160,6 +187,16 @@ productsRouter.get('/:slug', async (req: Request, res: Response) => {
       data: { view_count: { increment: 1 } },
     }).catch(() => {});
 
+    const reviewAgg = await prisma.reviews.aggregate({
+      where: { product_id: product.id, status: true },
+      _avg: { rating: true },
+      _count: { id: true },
+    });
+    const reviewCount = Number(reviewAgg._count.id || 0);
+    const rating = reviewCount > 0 && reviewAgg._avg.rating !== null
+      ? Number(Number(reviewAgg._avg.rating).toFixed(1))
+      : 5.0;
+
     const payload = {
       success: true,
       data: {
@@ -172,6 +209,8 @@ productsRouter.get('/:slug', async (req: Request, res: Response) => {
         content:          product.content,
         shortDescription: product.short_description,
         stock:            product.product_variants[0]?.stock_quantity ?? 0,
+        rating,
+        reviewCount,
         category:         { id: product.categories.id, name: product.categories.name, slug: product.categories.slug },
         variants: product.product_variants.map((v) => ({
           id:           Number(v.id),
@@ -381,6 +420,57 @@ productsRouter.delete('/:id', verifyToken, requireAdmin, async (req: Request, re
     const id = BigInt(req.params.id);
     const product = await prisma.products.findFirst({ where: { id, deleted_at: null } });
     if (!product) return res.status(404).json({ success: false, message: 'Khong tim thay san pham.' });
+
+    const productItemFilter = {
+      OR: [
+        { product_id: id },
+        { product_variants: { product_id: id } },
+      ],
+    };
+
+    // 1. Chặn xóa nếu đang có đơn hàng chờ xử lý / đang giao
+    const activeOrderCount = await prisma.order_items.count({
+      where: {
+        ...productItemFilter,
+        orders: { order_status: { in: ['pending', 'confirmed', 'shipping'] } },
+      },
+    });
+    if (activeOrderCount > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Không thể xóa "${product.name}" vì đang có đơn hàng chờ xử lý hoặc đang giao chứa sản phẩm này.`,
+      });
+    }
+
+    // 2. Chặn xóa nếu sản phẩm đã từng được khách đặt mua (không tính đơn đã hủy)
+    const purchasedOrderCount = await prisma.order_items.count({
+      where: {
+        ...productItemFilter,
+        orders: {
+          OR: [
+            { order_status: null },
+            { order_status: { not: 'cancelled' } },
+          ],
+        },
+      },
+    });
+    if (purchasedOrderCount > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Không thể xóa "${product.name}" vì sản phẩm đã được khách hàng đặt mua. Vui lòng chuyển sang trạng thái "Nháp" (ẩn) thay vì xóa.`,
+      });
+    }
+
+    // 3. Chặn xóa nếu sản phẩm đã phát sinh phiếu nhập kho
+    const importItemCount = await prisma.import_slip_items.count({
+      where: productItemFilter,
+    });
+    if (importItemCount > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Không thể xóa "${product.name}" vì đã phát sinh lịch sử nhập kho. Vui lòng chuyển sang trạng thái "Nháp" (ẩn) để bảo toàn chứng từ kho.`,
+      });
+    }
 
     await prisma.products.update({
       where: { id },

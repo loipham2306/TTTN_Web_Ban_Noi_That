@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../config/prisma.js';
 import { ENV } from '../config/env.js';
 import { verifyToken, requireAdmin } from '../middlewares/auth.middleware.js';
+import { invalidateCachePrefix } from '../utils/cache.js';
 
 export const reviewsRouter = Router();
 
@@ -11,14 +12,30 @@ export const reviewsRouter = Router();
 // ================================================================
 reviewsRouter.get('/', async (req: Request, res: Response) => {
   try {
-    const { productSlug, activeOnly } = req.query;
+    const { productSlug, activeOnly, includeOwnPending } = req.query;
+
+    let authUserId: bigint | null = null;
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      try {
+        const decoded = jwt.verify(authHeader.split(' ')[1], ENV.JWT_SECRET) as any;
+        if (decoded?.id) authUserId = BigInt(decoded.id);
+      } catch {}
+    }
 
     const where: any = {};
     if (productSlug) {
       where.products = { slug: String(productSlug) };
     }
     if (activeOnly === 'true') {
-      where.status = true;
+      if (includeOwnPending === 'true' && authUserId) {
+        where.OR = [
+          { status: true },
+          { user_id: authUserId, status: false },
+        ];
+      } else {
+        where.status = true;
+      }
     }
 
     const reviews = await prisma.reviews.findMany({
@@ -26,7 +43,7 @@ reviewsRouter.get('/', async (req: Request, res: Response) => {
       orderBy: { created_at: 'desc' },
       include: {
         products: { select: { id: true, name: true, slug: true } },
-        users: { select: { id: true, full_name: true, email: true, phone: true } },
+        users: { select: { id: true, full_name: true, email: true, phone: true, avatar_url: true } },
       },
     });
 
@@ -39,9 +56,11 @@ reviewsRouter.get('/', async (req: Request, res: Response) => {
         adminReply = parts[1].trim();
       }
 
+      const isApproved = Boolean(r.status);
       return {
         id: Number(r.id),
         customer: r.users?.full_name || 'Khách hàng',
+        customerAvatar: r.users?.avatar_url || null,
         customerPhone: r.users?.phone || '',
         product: r.products?.name || 'Sản phẩm nội thất',
         productSlug: r.products?.slug || '',
@@ -49,9 +68,11 @@ reviewsRouter.get('/', async (req: Request, res: Response) => {
         comment,
         adminReply,
         date: r.created_at ? new Date(r.created_at).toLocaleDateString('vi-VN') : '',
-        status: r.status ? 'Đã duyệt' : 'Đã ẩn',
-        statusColor: r.status ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-red-100 text-red-800 border-red-300',
-        isActive: Boolean(r.status),
+        status: isApproved ? 'Đã duyệt' : 'Chờ duyệt',
+        statusColor: isApproved ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-amber-100 text-amber-800 border-amber-300',
+        isActive: isApproved,
+        isPending: !isApproved,
+        isOwn: Boolean(authUserId && r.user_id === authUserId),
       };
     });
 
@@ -298,7 +319,7 @@ reviewsRouter.post('/', async (req: Request, res: Response) => {
       });
     }
 
-    // 5. Tạo đánh giá vào MySQL
+    // 5. Tạo đánh giá vào MySQL (mặc định chờ Admin duyệt)
     const numericRating = Math.min(5, Math.max(1, parseInt(rating) || 5));
     const newRev = await prisma.reviews.create({
       data: {
@@ -307,23 +328,28 @@ reviewsRouter.post('/', async (req: Request, res: Response) => {
         order_id: purchasedOrder.id,
         rating: numericRating,
         content: String(content).trim(),
-        status: true, // Mặc định hiển thị
+        status: false, // Chờ admin xem xét phê duyệt trước khi tính điểm & công khai
       },
       include: {
-        users: { select: { full_name: true } },
+        users: { select: { full_name: true, avatar_url: true } },
       },
     });
 
+    invalidateCachePrefix('products:');
+
     return res.status(201).json({
       success: true,
-      message: 'Cảm ơn quý khách đã mua hàng và đánh giá sản phẩm!',
+      message: 'Đánh giá của bạn đã được gửi và đang chờ Admin xem xét phê duyệt!',
       data: {
         id: Number(newRev.id),
         customer: newRev.users?.full_name || name || 'Khách hàng chính hãng',
+        customerAvatar: newRev.users?.avatar_url || null,
         rating: newRev.rating,
         comment: newRev.content,
         date: 'Vừa xong',
         isVerifiedBuyer: true,
+        isActive: false,
+        isPending: true,
       },
     });
   } catch (error: any) {
@@ -350,6 +376,8 @@ reviewsRouter.patch('/:id/status', verifyToken, requireAdmin, async (req: Reques
       where: { id },
       data: { status: nextStatus },
     });
+
+    invalidateCachePrefix('products:');
 
     return res.json({
       success: true,
@@ -403,6 +431,7 @@ reviewsRouter.delete('/:id', verifyToken, requireAdmin, async (req: Request, res
   try {
     const id = BigInt(req.params.id);
     await prisma.reviews.delete({ where: { id } });
+    invalidateCachePrefix('products:');
     return res.json({ success: true, message: 'Đã xóa đánh giá thành công!' });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: 'Lỗi khi xóa đánh giá.', error: error.message });

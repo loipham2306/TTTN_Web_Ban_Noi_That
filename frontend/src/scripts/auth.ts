@@ -194,7 +194,8 @@ export async function refreshUserProfile(): Promise<AuthUser | null> {
   const token = getToken();
   if (!token) return null;
   try {
-    const res = await fetch('http://localhost:4000/api/auth/me', {
+    const apiBase = (import.meta as any).env?.PUBLIC_API_URL || 'http://localhost:4000/api';
+    const res = await fetch(`${apiBase}/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     const json = await res.json();

@@ -6,9 +6,10 @@ import { formatVnd }       from '../../scripts/cart';
 import ProductCard         from '../../components/ProductCard.astro';
 
 export async function getStaticPaths() {
+  const apiUrl = import.meta.env.PUBLIC_API_URL || 'http://localhost:4000/api';
   const slugs = new Set(products.map((p) => p.slug));
   try {
-    const res = await fetch('http://localhost:4000/api/products?limit=100', {
+    const res = await fetch(`${apiUrl}/products?limit=100`, {
       signal: AbortSignal.timeout(8000),
     });
     if (res.ok) {
@@ -25,11 +26,12 @@ export async function getStaticPaths() {
 }
 
 const { slug } = Astro.params;
+const API_BASE = import.meta.env.PUBLIC_API_URL || 'http://localhost:4000/api';
 
 // Try fetching live data from backend API
 let apiProduct: any = null;
 try {
-  const res = await fetch(`http://localhost:4000/api/products/${slug}`, {
+  const res = await fetch(`${API_BASE}/products/${slug}`, {
     signal: AbortSignal.timeout(8000),
   });
   if (res.ok) {
@@ -92,6 +94,44 @@ const warranty     = showWarranty ? rawWarranty : '';
 const brand        = apiProduct?.brand ?? null;
 const stock        = apiProduct?.stock !== undefined ? Number(apiProduct.stock) : (apiProduct?.variants?.[0]?.stock !== undefined ? Number(apiProduct.variants[0].stock) : ((staticProduct as any)?.stock ?? 20));
 
+// SẢN PHẨM LIÊN QUAN (CÙNG DANH MỤC)
+let relatedProducts: any[] = [];
+try {
+  const relRes = await fetch(`${API_BASE}/products?category=${encodeURIComponent(catSlug)}&limit=8`, {
+    signal: AbortSignal.timeout(6000),
+  });
+  if (relRes.ok) {
+    const relJson = await relRes.json();
+    if (relJson.success && Array.isArray(relJson.data)) {
+      relatedProducts = relJson.data
+        .filter((p: any) => p.slug !== slug)
+        .slice(0, 4)
+        .map((p: any) => ({
+          slug: p.slug,
+          name: p.name,
+          category: p.category?.slug || catSlug,
+          categoryLabel: p.category?.name || catLabel,
+          space: 'phong-khach',
+          spaceLabel: 'Phòng khách',
+          price: p.price ?? p.variants?.[0]?.price ?? 0,
+          comparePrice: p.comparePrice ?? p.variants?.[0]?.comparePrice,
+          material: p.material ?? p.variants?.[0]?.material ?? '',
+          thumbnail: p.thumbnail || p.images?.[0]?.url || null,
+          image: p.thumbnail || p.images?.[0]?.url || null,
+          stock: p.stock ?? p.variants?.[0]?.stock ?? 20,
+        }));
+    }
+  }
+} catch {}
+
+if (relatedProducts.length < 4) {
+  const existingSlugs = new Set([slug, ...relatedProducts.map((p) => p.slug)]);
+  const sameCategory = products.filter((p) => !existingSlugs.has(p.slug) && p.category === catSlug);
+  const sameSpace = products.filter((p) => !existingSlugs.has(p.slug) && p.space === product.space && p.category !== catSlug);
+  const otherProducts = products.filter((p) => !existingSlugs.has(p.slug) && p.category !== catSlug && p.space !== product.space);
+  relatedProducts = [...relatedProducts, ...sameCategory, ...sameSpace, ...otherProducts].slice(0, 4);
+}
+
 // BỘ SƯU TẬP ẢNH GÓC CHỤP (ẢNH CHÍNH + ẢNH CHI TIẾT)
 let galleryImages: string[] = [];
 if (apiProduct) {
@@ -123,18 +163,21 @@ if (apiProduct) {
 
 const displayImages = galleryImages.length > 0 ? galleryImages : (thumbnail ? [thumbnail] : []);
 
-
-
-// RELATED PRODUCTS: Same category or space, excluding current product
-const sameCategory = products.filter((p) => p.slug !== slug && p.category === product.category);
-const sameSpace = products.filter((p) => p.slug !== slug && p.space === product.space && p.category !== product.category);
-const otherProducts = products.filter((p) => p.slug !== slug && p.category !== product.category && p.space !== product.space);
-const relatedProducts = [...sameCategory, ...sameSpace, ...otherProducts].slice(0, 3);
-
 // REVIEWS FROM MYSQL BACKEND
+const API_ORIGIN = API_BASE.replace(/\/api\/?$/, '');
+const resolveAvatarUrl = (raw?: string | null): string | null => {
+  if (!raw) return null;
+  const val = String(raw).trim();
+  if (!val) return null;
+  if (/^(https?:\/\/|data:)/i.test(val)) return val;
+  if (val.startsWith('/')) return `${API_ORIGIN}${val}`;
+  return `${API_ORIGIN}/${val}`;
+};
+
 interface ReviewItem {
   id: number;
   name: string;
+  avatar: string | null;
   rating: number;
   date: string;
   verified: boolean;
@@ -144,7 +187,7 @@ interface ReviewItem {
 
 let reviews: ReviewItem[] = [];
 try {
-  const revRes = await fetch(`http://localhost:4000/api/reviews?productSlug=${slug}`, {
+  const revRes = await fetch(`${API_BASE}/reviews?productSlug=${slug}&activeOnly=true`, {
     signal: AbortSignal.timeout(8000),
   });
   if (revRes.ok) {
@@ -153,6 +196,7 @@ try {
       reviews = revJson.data.map((r: any) => ({
         id: r.id,
         name: r.customer || r.userName || 'Khách hàng',
+        avatar: resolveAvatarUrl(r.customerAvatar || r.avatar || null),
         rating: r.rating || 5,
         date: r.date || (r.createdAt ? new Date(r.createdAt).toLocaleDateString('vi-VN') : 'Mới đây'),
         verified: true,
@@ -166,11 +210,15 @@ try {
 }
 
 const totalReviews = reviews.length;
-const avgScore = totalReviews > 0 ? (reviews.reduce((acc, r) => acc + r.rating, 0) / totalReviews).toFixed(1) : '5.0';
-const fiveStarCount = reviews.filter((r) => r.rating === 5).length;
-const fourStarCount = reviews.filter((r) => r.rating === 4).length;
-const fiveStarPct = totalReviews > 0 ? Math.round((fiveStarCount / totalReviews) * 100) : 0;
-const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews) * 100) : 0;
+const avgScoreNum = totalReviews > 0 ? reviews.reduce((acc, r) => acc + r.rating, 0) / totalReviews : 5.0;
+const avgScore = avgScoreNum.toFixed(1);
+const starLevels = [5, 4, 3, 2, 1].map((star) => {
+  const count = reviews.filter((r) => r.rating === star).length;
+  const pct = totalReviews > 0 ? Math.round((count / totalReviews) * 100) : 0;
+  return { star, count, pct };
+});
+const fiveStarCount = starLevels[0].count;
+const fourStarCount = starLevels[1].count;
 ---
 
 <BaseLayout
@@ -317,11 +365,27 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
 
         <!-- Rating overview badge -->
         <div class="mt-3 flex items-center gap-2">
-          <div class="flex text-amber-500 text-sm">
-            <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
+          <div class="flex items-center gap-0.5" id="detail-top-stars">
+            {Array.from({ length: 5 }).map((_, i) => {
+              const fillPct = Math.max(0, Math.min(1, avgScoreNum - i)) * 100;
+              return (
+                <div class="relative h-3.5 w-3.5 shrink-0">
+                  <svg class="h-full w-full text-walnut-900/20 fill-current" viewBox="0 0 20 20">
+                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                  </svg>
+                  {fillPct > 0 && (
+                    <div class="absolute inset-0 overflow-hidden" data-star-fill style={`width: ${fillPct}%`}>
+                      <svg class="h-3.5 w-3.5 text-amber-500 fill-current" viewBox="0 0 20 20">
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-          <span class="text-xs font-semibold text-walnut-900">4.9 / 5.0</span>
-          <span class="text-xs text-walnut-800/50">({reviews.length} đánh giá thực tế)</span>
+          <span id="detail-top-avg-score" class="text-xs font-semibold text-walnut-900">{avgScore} / 5.0</span>
+          <span id="detail-top-review-count" class="text-xs text-walnut-800/50">({totalReviews} đánh giá thực tế)</span>
         </div>
 
         <!-- Price -->
@@ -504,54 +568,44 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
         <div class="text-center md:text-left border-b md:border-b-0 md:border-r border-walnut-900/10 pb-6 md:pb-0 md:pr-8">
           <p class="text-xs uppercase tracking-wider text-walnut-800/70 font-medium">Điểm trung bình</p>
           <div class="mt-2 flex items-baseline justify-center md:justify-start gap-2">
-            <span class="text-4xl sm:text-5xl font-bold font-display text-walnut-900">{avgScore}</span>
+            <span id="detail-summary-avg-score" class="text-4xl sm:text-5xl font-bold font-display text-walnut-900">{avgScore}</span>
             <span class="text-sm text-walnut-800/60 font-semibold">/ 5.0</span>
           </div>
-          <div class="mt-2 flex items-center justify-center md:justify-start text-amber-500 text-lg">
-            <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
+          <div class="mt-2 flex items-center justify-center md:justify-start gap-1" id="detail-summary-stars">
+            {Array.from({ length: 5 }).map((_, i) => {
+              const fillPct = Math.max(0, Math.min(1, avgScoreNum - i)) * 100;
+              return (
+                <div class="relative h-4 w-4 shrink-0">
+                  <svg class="h-full w-full text-walnut-900/20 fill-current" viewBox="0 0 20 20">
+                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                  </svg>
+                  {fillPct > 0 && (
+                    <div class="absolute inset-0 overflow-hidden" data-star-fill style={`width: ${fillPct}%`}>
+                      <svg class="h-4 w-4 text-amber-500 fill-current" viewBox="0 0 20 20">
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-          <p class="mt-2 text-xs text-emerald-800 font-medium">
-            {totalReviews > 0 ? `✓ ${totalReviews} Khách hàng đánh giá hài lòng` : 'Chưa có lượt đánh giá nào'}
+          <p id="detail-summary-count-text" class="mt-2 text-xs text-emerald-800 font-medium">
+            {totalReviews > 0 ? `✓ ${totalReviews} Khách hàng đánh giá` : 'Chưa có lượt đánh giá nào (mặc định 5.0)'}
           </p>
         </div>
 
         <!-- Rating Progress bars -->
         <div class="space-y-2.5">
-          <div class="flex items-center gap-3 text-xs">
-            <span class="w-12 text-walnut-900 font-semibold">5 sao</span>
-            <div class="flex-1 h-2 rounded-full bg-sand-200 overflow-hidden">
-              <div class="h-full bg-clay-600 rounded-full" style={`width: ${fiveStarPct}%`}></div>
+          {starLevels.map(({ star, pct }) => (
+            <div class="flex items-center gap-3 text-xs">
+              <span class="w-12 text-walnut-900 font-semibold">{star} sao</span>
+              <div class="flex-1 h-2 rounded-full bg-sand-200 overflow-hidden">
+                <div class="h-full bg-clay-600 rounded-full transition-all" data-star-bar={star} style={`width: ${pct}%`}></div>
+              </div>
+              <span class="w-8 text-right text-walnut-800/70" data-star-pct={star}>{pct}%</span>
             </div>
-            <span class="w-8 text-right text-walnut-800/70">{fiveStarPct}%</span>
-          </div>
-          <div class="flex items-center gap-3 text-xs">
-            <span class="w-12 text-walnut-900 font-semibold">4 sao</span>
-            <div class="flex-1 h-2 rounded-full bg-sand-200 overflow-hidden">
-              <div class="h-full bg-clay-600 rounded-full" style={`width: ${fourStarPct}%`}></div>
-            </div>
-            <span class="w-8 text-right text-walnut-800/70">{fourStarPct}%</span>
-          </div>
-          <div class="flex items-center gap-3 text-xs">
-            <span class="w-12 text-walnut-900 font-semibold">3 sao</span>
-            <div class="flex-1 h-2 rounded-full bg-sand-200 overflow-hidden">
-              <div class="h-full bg-clay-600 rounded-full" style="width: 0%"></div>
-            </div>
-            <span class="w-8 text-right text-walnut-800/70">0%</span>
-          </div>
-          <div class="flex items-center gap-3 text-xs">
-            <span class="w-12 text-walnut-900 font-semibold">2 sao</span>
-            <div class="flex-1 h-2 rounded-full bg-sand-200 overflow-hidden">
-              <div class="h-full bg-clay-600 rounded-full" style="width: 0%"></div>
-            </div>
-            <span class="w-8 text-right text-walnut-800/70">0%</span>
-          </div>
-          <div class="flex items-center gap-3 text-xs">
-            <span class="w-12 text-walnut-900 font-semibold">1 sao</span>
-            <div class="flex-1 h-2 rounded-full bg-sand-200 overflow-hidden">
-              <div class="h-full bg-clay-600 rounded-full" style="width: 0%"></div>
-            </div>
-            <span class="w-8 text-right text-walnut-800/70">0%</span>
-          </div>
+          ))}
         </div>
 
         <!-- Policy & Voucher Incentive -->
@@ -587,7 +641,7 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
       <!-- Customer Reviews List -->
       <div class="mt-6 space-y-4" id="review-list">
         {reviews.length === 0 ? (
-          <div class="rounded-lg border border-dashed border-walnut-900/20 bg-sand-50/50 p-8 text-center text-sm text-walnut-800">
+          <div id="review-empty-state" class="rounded-lg border border-dashed border-walnut-900/20 bg-sand-50/50 p-8 text-center text-sm text-walnut-800">
             Chưa có đánh giá nào cho sản phẩm này. Hãy là khách hàng đầu tiên chia sẻ trải nghiệm của bạn!
           </div>
         ) : (
@@ -595,13 +649,24 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
             <div 
               class="rounded-lg border border-walnut-900/10 bg-sand-50 p-5 sm:p-6 transition-all hover:border-walnut-900/20"
               data-review-item
+              data-review-id={r.id}
               data-rating={r.rating}
               data-has-reply={r.reply ? 'true' : 'false'}
             >
               <div class="flex items-start justify-between gap-4">
                 <div class="flex items-center gap-3">
-                  <div class="h-10 w-10 rounded-full bg-walnut-900 text-sand-50 font-bold flex items-center justify-center text-xs">
-                    {r.name.split(' ').map((n: string) => n[0]).slice(-2).join('')}
+                  <div class="h-10 w-10 rounded-full bg-walnut-900 text-sand-50 font-bold flex items-center justify-center text-xs overflow-hidden shrink-0 border border-walnut-900/15">
+                    {r.avatar ? (
+                      <img
+                        src={r.avatar}
+                        alt={r.name}
+                        class="h-full w-full object-cover"
+                        referrerpolicy="no-referrer"
+                        onerror={`this.onerror=null; this.parentElement.textContent='${r.name.split(' ').filter(Boolean).map((n: string) => n[0]).slice(-2).join('').toUpperCase()}';`}
+                      />
+                    ) : (
+                      r.name.split(' ').filter(Boolean).map((n: string) => n[0]).slice(-2).join('').toUpperCase()
+                    )}
                   </div>
                   <div>
                     <div class="flex items-center gap-2">
@@ -671,7 +736,7 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
       </div>
 
       <!-- Related Products Grid -->
-      <div class="grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+      <div class="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
         {relatedProducts.map((rp) => (
           <ProductCard product={rp} />
         ))}
@@ -680,110 +745,156 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
 
   </main>
 
-  <!-- MODAL: VIẾT ĐÁNH GIÁ SẢN PHẨM -->
-  <div id="write-review-modal" class="fixed inset-0 z-50 hidden bg-walnut-900/60 backdrop-blur-sm overflow-y-auto p-4 flex items-center justify-center">
-    <div class="bg-sand-50 border border-walnut-900/20 w-full max-w-lg p-6 sm:p-8 shadow-xl relative my-8">
-      <div class="flex items-center justify-between border-b border-walnut-900/10 pb-4">
-        <div>
-          <p class="text-[10px] uppercase tracking-[0.2em] text-walnut-800">Đánh giá sản phẩm</p>
-          <h2 class="text-xl font-bold text-walnut-900 mt-1">Cảm Nhận Của Bạn</h2>
-          <p class="text-xs text-clay-600 font-medium truncate max-w-sm mt-0.5">{name}</p>
-        </div>
-        <button type="button" id="btn-close-review-modal" class="text-walnut-800 hover:text-danger-600 p-1 cursor-pointer">
-          <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <!-- Thông báo điều kiện đánh giá -->
-      <div class="mt-4 rounded bg-amber-50/90 border border-amber-200/80 p-3.5 text-xs text-amber-950 flex items-start gap-2.5">
-        <svg class="w-4 h-4 text-amber-700 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+  <!-- MODAL: VIẾT ĐÁNH GIÁ SẢN PHẨM (KTUFA HERITAGE STYLE - ĐỒNG BỘ QUICK VIEW & THÊM ĐỊA CHỈ) -->
+  <div
+    id="write-review-modal"
+    class="fixed inset-0 z-[9999] hidden bg-walnut-900/60 backdrop-blur-sm p-4 overflow-y-auto flex items-center justify-center transition-opacity duration-300 opacity-0"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="write-review-modal-title"
+  >
+    <div
+      id="write-review-dialog"
+      class="relative my-4 sm:my-8 w-full max-w-xl overflow-hidden rounded-none bg-sand-50 p-4 sm:p-6 md:px-7 md:py-6 shadow-2xl border border-walnut-900/15 transition-all duration-300 scale-95 opacity-0 max-h-[92vh] overflow-y-auto luxury-scrollbar"
+    >
+      <!-- Nút đóng (X) bo tròn xoay 90 độ khi hover -->
+      <button
+        type="button"
+        id="btn-close-review-modal"
+        class="absolute right-3 top-3 sm:right-4 sm:top-4 z-20 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-sand-200/90 text-walnut-800 border border-walnut-900/10 shadow-sm hover:bg-walnut-900 hover:text-amber-300 hover:rotate-90 transition-all duration-300 cursor-pointer"
+        aria-label="Đóng viết đánh giá"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="h-4 w-4 pointer-events-none">
+          <path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
-        <div class="leading-relaxed">
-          <p class="font-bold text-amber-900">Chú ý:</p>
-          <p class="text-[11px] text-amber-800/90 mt-0.5">Để bảo vệ tính chân thực và khách quan, hệ thống chỉ cho phép khách hàng <strong>đã từng mua sản phẩm này</strong> gửi đánh giá. Vui lòng nhập đúng số điện thoại đặt hàng hoặc đăng nhập tài khoản của bạn.</p>
-        </div>
-      </div>
+      </button>
 
-      <form id="write-review-form" class="mt-4 flex flex-col gap-4">
-        <div>
-          <label class="block text-xs uppercase tracking-[0.15em] text-walnut-800 font-medium mb-1.5">Mức độ hài lòng của bạn *</label>
-          <div class="flex items-center gap-2 cursor-pointer text-2xl text-amber-500" id="star-picker">
-            <span data-star="1" class="transition-transform hover:scale-125">★</span>
-            <span data-star="2" class="transition-transform hover:scale-125">★</span>
-            <span data-star="3" class="transition-transform hover:scale-125">★</span>
-            <span data-star="4" class="transition-transform hover:scale-125">★</span>
-            <span data-star="5" class="transition-transform hover:scale-125">★</span>
-            <span id="star-desc" class="text-xs text-walnut-900 font-semibold ml-2">5 sao - Rất tuyệt vời</span>
-          </div>
-          <input type="hidden" id="review-stars-input" value="5" />
+      <div class="relative z-10 flex flex-col">
+        <!-- Header -->
+        <div class="pr-10 mb-4">
+          <span class="inline-block px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.25em] bg-[#173524]/90 text-amber-300 border border-amber-300/30 backdrop-blur-xs shadow-sm mb-1.5">
+            KTUFA CLIENT REVIEW
+          </span>
+          <h2 id="write-review-modal-title" class="font-display text-lg sm:text-2xl font-bold tracking-tight text-walnut-900 leading-snug">
+            Chia Sẻ Cảm Nhận Của Bạn
+          </h2>
+          <p class="font-display italic text-xs text-walnut-800/80 mt-0.5 leading-relaxed">
+            Sản phẩm đánh giá: <span class="not-italic font-semibold text-[#B88E28]">{name}</span>
+          </p>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label for="review-author-name" class="block text-xs uppercase tracking-[0.15em] text-walnut-800 font-medium">Họ và tên *</label>
-            <input 
-              type="text" 
-              id="review-author-name" 
-              required 
-              placeholder="VD: Hoàng Minh Trí" 
-              class="mt-1.5 w-full border border-walnut-900/20 bg-sand-100/50 px-3.5 py-2 text-xs outline-none focus:border-clay-600 focus:bg-sand-50"
-            />
-          </div>
-          <div>
-            <label for="review-author-phone" class="block text-xs uppercase tracking-[0.15em] text-walnut-800 font-medium">Số điện thoại xác thực *</label>
-            <input 
-              type="text" 
-              id="review-author-phone" 
-              required 
-              placeholder="0909 xxx xxx" 
-              class="mt-1.5 w-full border border-walnut-900/20 bg-sand-100/50 px-3.5 py-2 text-xs outline-none focus:border-clay-600 focus:bg-sand-50"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label for="review-comment-input" class="block text-xs uppercase tracking-[0.15em] text-walnut-800 font-medium">Chia sẻ chi tiết trải nghiệm của bạn *</label>
-          <textarea 
-            id="review-comment-input" 
-            required 
-            rows="4" 
-            placeholder="Bạn thấy chất lượng gia công, độ êm ái, màu sắc thực tế và dịch vụ giao hàng như thế nào?..." 
-            class="mt-1.5 w-full border border-walnut-900/20 bg-sand-100/50 p-3 text-xs outline-none focus:border-clay-600 focus:bg-sand-50 leading-relaxed"
-          ></textarea>
-        </div>
-
-        <!-- THÔNG BÁO LỖI NỘI BỘ TRONG MODAL -->
-        <div id="review-modal-error" class="hidden p-3 rounded bg-red-50 border border-red-200 text-xs text-red-700 font-medium leading-relaxed flex items-center gap-2">
-          <svg class="h-4 w-4 text-red-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        <!-- Khối lưu ý xác thực & kiểm duyệt -->
+        <div class="mb-4 rounded-none border border-[#D8B670]/45 border-l-4 border-l-[#173524] bg-white/90 p-3 text-xs text-walnut-900 flex items-start gap-2.5 shadow-2xs">
+          <svg class="w-4 h-4 text-[#173524] shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
           </svg>
-          <span id="review-modal-error-msg"></span>
+          <div class="leading-relaxed">
+            <p class="font-bold text-[#173524] text-[11px] uppercase tracking-wider">Xác thực khách hàng chính hãng</p>
+            <p class="text-[11px] text-walnut-800/85 mt-0.5">
+              Chỉ khách hàng <strong>đã nhận hàng thành công</strong> mới có quyền gửi đánh giá. Nội dung sẽ được quản trị viên xem xét phê duyệt trước khi tính điểm công khai.
+            </p>
+          </div>
         </div>
 
-        <div class="flex items-center justify-end gap-3 border-t border-walnut-900/10 pt-4 mt-2">
-          <button 
-            type="button" 
-            id="btn-cancel-review-modal" 
-            class="border border-walnut-900/20 px-5 py-2 text-xs uppercase tracking-[0.15em] text-walnut-800 hover:border-walnut-900 cursor-pointer"
-          >
-            Hủy
-          </button>
-          <button 
-            type="submit" 
-            class="bg-clay-600 px-6 py-2 text-xs uppercase tracking-[0.15em] text-sand-50 hover:bg-clay-500 shadow-sm cursor-pointer font-medium"
-          >
-            Gửi đánh giá
-          </button>
-        </div>
-      </form>
+        <form id="write-review-form" class="space-y-3.5">
+          <!-- Chọn số sao -->
+          <div>
+            <label class="block text-[10.5px] font-bold uppercase tracking-wider text-walnut-800 mb-1.5">
+              Mức độ hài lòng của bạn <span class="text-rose-600">*</span>
+            </label>
+            <div class="flex flex-wrap items-center justify-between gap-2 border border-walnut-900/15 bg-white/95 px-3.5 py-2.5 shadow-2xs">
+              <div class="flex items-center gap-1.5 cursor-pointer text-2xl text-amber-500 select-none" id="star-picker">
+                <span data-star="1" class="transition-transform hover:scale-125 leading-none">★</span>
+                <span data-star="2" class="transition-transform hover:scale-125 leading-none">★</span>
+                <span data-star="3" class="transition-transform hover:scale-125 leading-none">★</span>
+                <span data-star="4" class="transition-transform hover:scale-125 leading-none">★</span>
+                <span data-star="5" class="transition-transform hover:scale-125 leading-none">★</span>
+              </div>
+              <span id="star-desc" class="text-xs text-[#173524] font-semibold bg-[#173524]/5 border border-[#173524]/15 px-2.5 py-1">
+                5 sao - Rất tuyệt vời
+              </span>
+            </div>
+            <input type="hidden" id="review-stars-input" value="5" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="review-author-name" class="block text-[10.5px] font-bold uppercase tracking-wider text-walnut-800 mb-1">
+                Họ và tên <span class="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                id="review-author-name"
+                required
+                placeholder="VD: Hoàng Minh Trí"
+                class="w-full border border-walnut-900/20 bg-white/95 px-3 py-2 text-xs text-walnut-900 outline-none focus:border-[#173524] shadow-2xs rounded-none transition-colors"
+              />
+            </div>
+            <div>
+              <label for="review-author-phone" class="block text-[10.5px] font-bold uppercase tracking-wider text-walnut-800 mb-1">
+                Số điện thoại xác thực <span class="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                id="review-author-phone"
+                required
+                placeholder="0909 xxx xxx"
+                class="w-full border border-walnut-900/20 bg-white/95 px-3 py-2 text-xs text-walnut-900 outline-none focus:border-[#173524] shadow-2xs rounded-none transition-colors"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="review-comment-input" class="block text-[10.5px] font-bold uppercase tracking-wider text-walnut-800 mb-1">
+              Chia sẻ chi tiết trải nghiệm <span class="text-rose-600">*</span>
+            </label>
+            <textarea
+              id="review-comment-input"
+              required
+              rows="4"
+              placeholder="Bạn thấy chất lượng gia công, độ êm ái, màu sắc thực tế và dịch vụ giao hàng như thế nào?..."
+              class="w-full border border-walnut-900/20 bg-white/95 px-3 py-2.5 text-xs text-walnut-900 outline-none focus:border-[#173524] shadow-2xs rounded-none leading-relaxed transition-colors"
+            ></textarea>
+          </div>
+
+          <!-- THÔNG BÁO LỖI NỘI BỘ TRONG MODAL -->
+          <div id="review-modal-error" class="hidden p-3 rounded-none bg-red-50 border border-red-200 border-l-4 border-l-red-600 text-xs text-red-700 font-medium leading-relaxed flex items-center gap-2">
+            <svg class="h-4 w-4 text-red-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span id="review-modal-error-msg"></span>
+          </div>
+
+          <!-- Action bar trên nền xanh đậm chuẩn KTUFA -->
+          <div class="mt-5 -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 md:-mx-7 md:-mb-6 px-4 sm:px-6 md:px-7 py-3.5 sm:py-4 bg-[#173524] border-t border-[#D8B670]/40">
+            <div class="flex items-center gap-2.5 sm:gap-3">
+              <button
+                type="button"
+                id="btn-cancel-review-modal"
+                class="flex-1 flex items-center justify-center gap-1.5 rounded-none border border-white/25 bg-white/10 hover:bg-white/20 text-sand-100 hover:text-white py-2.5 px-3 text-[11px] sm:text-xs uppercase tracking-normal font-semibold font-sans shadow-sm transition-all cursor-pointer text-center"
+              >
+                <span>Hủy bỏ</span>
+              </button>
+
+              <button
+                type="submit"
+                id="btn-submit-review"
+                class="flex-1 flex items-center justify-center gap-1.5 rounded-none bg-gradient-to-r from-[#D8B670] via-[#E2C37E] to-[#C49E52] py-2.5 px-3 text-[11px] sm:text-xs uppercase tracking-normal text-[#173524] font-bold shadow-md hover:from-[#C49E52] hover:to-[#B58F43] hover:text-white transition-all cursor-pointer border border-[#E0C582]/50 text-center disabled:opacity-50 disabled:pointer-events-none"
+              >
+                <svg class="h-3.5 w-3.5 shrink-0 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+                <span id="btn-submit-review-text">Gửi đánh giá</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 
-  <!-- TOAST THÔNG BÁO CAO CẤP (GÓC TRÊN BÊN PHẢI - NẰM DƯỚI HEADER) -->
-  <div id="review-user-toast" class="fixed top-24 sm:top-28 right-4 sm:right-6 z-[99999] hidden -translate-y-4 rounded-xl bg-walnut-900 px-5 py-3.5 text-xs text-sand-50 shadow-2xl transition-all duration-300 border border-emerald-500/40 max-w-sm flex items-center gap-3 backdrop-blur-md">
+  <!-- TOAST THÔNG BÁO (GÓC DƯỚI BÊN TRÁI) -->
+  <div id="review-user-toast" class="fixed bottom-5 sm:bottom-6 left-4 sm:left-6 z-[99999] hidden translate-y-4 rounded-xl bg-walnut-900 px-5 py-3.5 text-xs text-sand-50 shadow-2xl transition-all duration-300 border border-emerald-500/40 max-w-sm flex items-center gap-3 backdrop-blur-md">
     <div id="review-user-toast-icon" class="shrink-0"></div>
     <span id="review-user-toast-msg" class="leading-relaxed">Đã gửi đánh giá thành công!</span>
   </div>
@@ -860,8 +971,12 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
         return;
       }
 
-      const mainImg = document.getElementById('main-product-image');
-      flyToCart(mainImg, payload.thumbnail);
+      const galleryBox = document.getElementById('gallery-main-container');
+      const slideImgs = galleryBox?.querySelectorAll<HTMLImageElement>('#gallery-slider-track img');
+      const activeImgSrc = slideImgs && slideImgs[currentGalleryIndex]
+        ? slideImgs[currentGalleryIndex].getAttribute('src') || payload.thumbnail
+        : payload.thumbnail;
+      flyToCart(galleryBox || document.getElementById('main-product-image'), activeImgSrc);
 
       if (res.status === 'partially_added') {
         showCartToast(res.message, 'warning');
@@ -925,11 +1040,12 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
   };
 
   // Khởi tạo trạng thái ban đầu
+  const apiBase = import.meta.env.PUBLIC_API_URL || 'http://localhost:4000/api';
   const checkWishlistStatus = async () => {
     const token = localStorage.getItem('auth_token');
     if (token) {
       try {
-        const res = await fetch('http://localhost:4000/api/wishlist', {
+        const res = await fetch(`${apiBase}/wishlist`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         const json = await res.json();
@@ -958,7 +1074,7 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
     if (token) {
       btnWishlist.disabled = true;
       try {
-        const res = await fetch('http://localhost:4000/api/wishlist/toggle', {
+        const res = await fetch(`${apiBase}/wishlist/toggle`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -1008,6 +1124,10 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
   // REVIEW INTERACTION & FILTERING
   // ==============================================================
   const modal = document.getElementById('write-review-modal') as HTMLElement | null;
+  const modalDialog = document.getElementById('write-review-dialog') as HTMLElement | null;
+  if (modal && modal.parentElement !== document.body) {
+    document.body.appendChild(modal);
+  }
   const btnOpenModal = document.getElementById('btn-open-review-modal') as HTMLButtonElement | null;
   const btnCloseModal = document.getElementById('btn-close-review-modal') as HTMLButtonElement | null;
   const btnCancelModal = document.getElementById('btn-cancel-review-modal') as HTMLButtonElement | null;
@@ -1021,27 +1141,86 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
   const toast = document.getElementById('review-user-toast') as HTMLElement | null;
   const toastMsg = document.getElementById('review-user-toast-msg') as HTMLElement | null;
 
-  const showToast = (msg: string, isError = false) => {
+  const showToast = (msg: string, isErrorOrMode: boolean | 'pending' = false) => {
     if (!toast || !toastMsg) return;
     toastMsg.textContent = msg;
+    const isError = isErrorOrMode === true;
+    const isPending = isErrorOrMode === 'pending';
     const toastIcon = document.getElementById('review-user-toast-icon');
     if (toastIcon) {
-      toastIcon.innerHTML = isError
-        ? `<svg class="h-5 w-5 text-red-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>`
-        : `<svg class="h-5 w-5 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>`;
+      if (isError) {
+        toastIcon.innerHTML = `<svg class="h-5 w-5 text-red-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>`;
+      } else if (isPending) {
+        toastIcon.innerHTML = `<svg class="h-5 w-5 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`;
+      } else {
+        toastIcon.innerHTML = `<svg class="h-5 w-5 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>`;
+      }
     }
-    toast.className = isError
-      ? 'fixed top-24 sm:top-28 right-4 sm:right-6 z-[99999] rounded-xl bg-red-950/95 px-5 py-3.5 text-xs tracking-normal text-red-50 shadow-2xl transition-all duration-300 border border-red-500 max-w-sm flex items-center gap-3 font-medium backdrop-blur-md'
-      : 'fixed top-24 sm:top-28 right-4 sm:right-6 z-[99999] rounded-xl bg-[#173524]/95 px-5 py-3.5 text-xs tracking-normal text-sand-50 shadow-2xl transition-all duration-300 border border-emerald-500/50 max-w-sm flex items-center gap-3 font-medium backdrop-blur-md';
+    const baseCls = 'fixed bottom-5 sm:bottom-6 left-4 sm:left-6 z-[99999] rounded-xl px-5 py-3.5 text-xs tracking-normal shadow-2xl transition-all duration-300 max-w-sm flex items-center gap-3 font-medium backdrop-blur-md translate-y-4';
+    if (isError) {
+      toast.className = `${baseCls} bg-red-950/95 text-red-50 border border-red-500`;
+    } else if (isPending) {
+      toast.className = `${baseCls} bg-walnut-900/95 text-amber-50 border border-amber-400/60`;
+    } else {
+      toast.className = `${baseCls} bg-[#173524]/95 text-sand-50 border border-emerald-500/50`;
+    }
     toast.classList.remove('hidden');
-    requestAnimationFrame(() => toast.classList.remove('-translate-y-4'));
+    requestAnimationFrame(() => toast.classList.remove('translate-y-4'));
     setTimeout(() => {
-      toast.classList.add('-translate-y-4');
+      toast.classList.add('translate-y-4');
       setTimeout(() => toast.classList.add('hidden'), 300);
-    }, 4500);
+    }, 5000);
   };
 
-  const closeModal = () => modal?.classList.add('hidden');
+  // Star Picker
+  const starLabels: Record<number, string> = {
+    1: '1 sao - Kém hài lòng',
+    2: '2 sao - Chưa ưng ý',
+    3: '3 sao - Tạm ổn',
+    4: '4 sao - Tốt & Hài lòng',
+    5: '5 sao - Rất tuyệt vời',
+  };
+
+  const setStarRating = (rating: number) => {
+    if (starInput) starInput.value = String(rating);
+    if (starDesc) starDesc.textContent = starLabels[rating] || '';
+
+    starPicker?.querySelectorAll<HTMLSpanElement>('[data-star]').forEach((s) => {
+      const val = Number(s.dataset.star || '0');
+      if (val <= rating) {
+        s.classList.remove('text-walnut-900/20');
+        s.classList.add('text-amber-500');
+      } else {
+        s.classList.remove('text-amber-500');
+        s.classList.add('text-walnut-900/20');
+      }
+    });
+  };
+
+  const openModal = () => {
+    if (!modal || !modalDialog) return;
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    requestAnimationFrame(() => {
+      modal.classList.remove('opacity-0');
+      modal.classList.add('opacity-100');
+      modalDialog.classList.remove('opacity-0', 'scale-95');
+      modalDialog.classList.add('opacity-100', 'scale-100');
+    });
+  };
+
+  const closeModal = () => {
+    if (!modal || !modalDialog) return;
+    modal.classList.remove('opacity-100');
+    modal.classList.add('opacity-0');
+    modalDialog.classList.remove('opacity-100', 'scale-100');
+    modalDialog.classList.add('opacity-0', 'scale-95');
+    document.body.style.overflow = '';
+    setTimeout(() => {
+      modal.classList.add('hidden');
+    }, 250);
+  };
+
   btnOpenModal?.addEventListener('click', () => {
     const token = localStorage.getItem('auth_token');
     if (!token) {
@@ -1053,6 +1232,7 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
     }
 
     form?.reset();
+    setStarRating(5);
     const modalErr = document.getElementById('review-modal-error');
     if (modalErr) modalErr.classList.add('hidden');
     import('../../scripts/auth').then(({ readUser }) => {
@@ -1066,39 +1246,23 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
         }
       }
     });
-    modal?.classList.remove('hidden');
+    openModal();
   });
   btnCloseModal?.addEventListener('click', closeModal);
   btnCancelModal?.addEventListener('click', closeModal);
   modal?.addEventListener('click', (e) => {
     if (e.target === modal) closeModal();
   });
-
-  // Star Picker
-  const starLabels: Record<number, string> = {
-    1: '1 sao - Kém hài lòng',
-    2: '2 sao - Chưa ưng ý',
-    3: '3 sao - Tạm ổn',
-    4: '4 sao - Tốt & Hài lòng',
-    5: '5 sao - Rất tuyệt vời',
-  };
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+      closeModal();
+    }
+  });
 
   starPicker?.querySelectorAll<HTMLSpanElement>('[data-star]').forEach((starEl) => {
     starEl.addEventListener('click', () => {
       const rating = Number(starEl.dataset.star || '5');
-      if (starInput) starInput.value = String(rating);
-      if (starDesc) starDesc.textContent = starLabels[rating] || '';
-
-      starPicker.querySelectorAll<HTMLSpanElement>('[data-star]').forEach((s) => {
-        const val = Number(s.dataset.star || '0');
-        if (val <= rating) {
-          s.classList.remove('text-walnut-900/20');
-          s.classList.add('text-amber-500');
-        } else {
-          s.classList.remove('text-amber-500');
-          s.classList.add('text-walnut-900/20');
-        }
-      });
+      setStarRating(rating);
     });
   });
 
@@ -1128,6 +1292,125 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
     });
   });
 
+  const escapeHtml = (str: string) =>
+    String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const createReviewCardEl = (item: {
+    id?: number | string;
+    name: string;
+    avatar?: string | null;
+    rating: number;
+    comment: string;
+    date?: string;
+    isPending?: boolean;
+  }) => {
+    const displayName = item.name || 'Khách hàng';
+    const initials = displayName.split(' ').filter(Boolean).map((n: string) => n[0]).slice(-2).join('').toUpperCase() || 'KH';
+    let rawAvatar = item.avatar || '';
+    if (!rawAvatar && item.isPending) {
+      try {
+        const currentUser = JSON.parse(localStorage.getItem('current_user') || 'null');
+        rawAvatar = currentUser?.avatar || '';
+      } catch {}
+    }
+    const apiOrigin = apiBase.replace(/\/api\/?$/, '');
+    const resolvedAvatar = rawAvatar
+      ? (/^(https?:\/\/|data:)/i.test(rawAvatar) ? rawAvatar : `${apiOrigin}${rawAvatar.startsWith('/') ? '' : '/'}${rawAvatar}`)
+      : '';
+    const avatarInnerHtml = resolvedAvatar
+      ? `<img src="${escapeHtml(resolvedAvatar)}" alt="${escapeHtml(displayName)}" class="h-full w-full object-cover" referrerpolicy="no-referrer" onerror="this.onerror=null; this.parentElement.textContent='${initials}';" />`
+      : initials;
+
+    const isPending = Boolean(item.isPending);
+    const card = document.createElement('div');
+    card.className = isPending
+      ? 'rounded-lg border border-dashed border-amber-500/50 bg-sand-50/70 p-5 sm:p-6 transition-all opacity-60'
+      : 'rounded-lg border border-walnut-900/10 bg-sand-50 p-5 sm:p-6 transition-all hover:border-walnut-900/20';
+    card.setAttribute('data-review-item', '');
+    if (item.id !== undefined) card.dataset.reviewId = String(item.id);
+    card.dataset.rating = String(item.rating || 5);
+    card.dataset.hasReply = 'false';
+    if (isPending) card.dataset.pending = 'true';
+
+    const starsHtml = Array.from({ length: item.rating }).map(() => '<span>★</span>').join('') +
+      Array.from({ length: 5 - item.rating }).map(() => '<span class="text-walnut-900/20">★</span>').join('');
+
+    card.innerHTML = `
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="h-10 w-10 rounded-full bg-walnut-900 text-sand-50 font-bold flex items-center justify-center text-xs overflow-hidden shrink-0 border border-walnut-900/15">
+            ${avatarInnerHtml}
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="font-bold text-sm text-walnut-900">${escapeHtml(displayName)}</h3>
+              <span class="inline-flex items-center gap-1 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 text-[10px] font-semibold">
+                ✓ Đã mua hàng chính hãng
+              </span>
+              ${isPending ? `
+                <span class="inline-flex items-center gap-1 rounded bg-amber-100 text-amber-800 border border-amber-300 px-1.5 py-0.5 text-[10px] font-semibold">
+                  ⏳ Đang chờ Admin xem xét
+                </span>
+              ` : ''}
+            </div>
+            <p class="text-[11px] text-walnut-800/60 mt-0.5">${escapeHtml(item.date || 'Vừa xong')}</p>
+          </div>
+        </div>
+        <div class="flex text-amber-500 text-sm shrink-0">
+          ${starsHtml}
+        </div>
+      </div>
+      <p class="mt-3.5 text-sm leading-relaxed text-walnut-900 font-normal">
+        ${escapeHtml(item.comment)}
+      </p>
+    `;
+    return card;
+  };
+
+  // Tải đánh giá đang chờ duyệt của chính người dùng (nếu đang đăng nhập) để hiển thị mờ ở khung đánh giá
+  const hydrateOwnPendingReviews = async () => {
+    const token = localStorage.getItem('auth_token');
+    if (!token || !reviewList) return;
+    const pathParts = window.location.pathname.split('/').filter(Boolean);
+    const productSlug = pathParts[pathParts.length - 1] || '';
+    if (!productSlug) return;
+
+    try {
+      const res = await fetch(
+        `${apiBase}/reviews?productSlug=${encodeURIComponent(productSlug)}&activeOnly=true&includeOwnPending=true`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (!res.ok) return;
+      const json = await res.json();
+      if (!json.success || !Array.isArray(json.data)) return;
+
+      const pendingMine = json.data.filter((r: any) => !r.isActive);
+      if (pendingMine.length === 0) return;
+
+      const emptyState = document.getElementById('review-empty-state');
+      if (emptyState) emptyState.remove();
+
+      for (const r of pendingMine.reverse()) {
+        if (reviewList.querySelector(`[data-review-id="${r.id}"]`)) continue;
+        const card = createReviewCardEl({
+          id: r.id,
+          name: r.customer || 'Khách hàng',
+          avatar: r.customerAvatar || null,
+          rating: Number(r.rating || 5),
+          comment: r.comment || '',
+          date: r.date || 'Mới đây',
+          isPending: true,
+        });
+        reviewList.prepend(card);
+      }
+    } catch {}
+  };
+  hydrateOwnPendingReviews();
+
   // Submit Review Form qua API backend và lưu vào MySQL
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1142,17 +1425,16 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
     const productSlug = pathParts[pathParts.length - 1] || '';
 
     const submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement | null;
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Đang gửi...';
-    }
+    const submitBtnText = document.getElementById('btn-submit-review-text');
+    if (submitBtn) submitBtn.disabled = true;
+    if (submitBtnText) submitBtnText.textContent = 'Đang gửi...';
 
     const token = localStorage.getItem('auth_token');
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
     try {
-      const res = await fetch('http://localhost:4000/api/reviews', {
+      const res = await fetch(`${apiBase}/reviews`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -1166,45 +1448,87 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
 
       const json = await res.json();
       if (res.ok && json.success) {
-        const initials = name.split(' ').map((n) => n[0]).slice(-2).join('');
-        const newDiv = document.createElement('div');
-        newDiv.className = 'rounded-lg border border-walnut-900/10 bg-sand-50 p-5 sm:p-6 transition-all hover:border-walnut-900/20 bg-emerald-50/20';
-        newDiv.setAttribute('data-review-item', '');
-        newDiv.dataset.rating = String(rating);
-        newDiv.dataset.hasReply = 'false';
+        const isPending = json.data?.isPending !== false && !json.data?.isActive;
+        const newDiv = createReviewCardEl({
+          id: json.data?.id,
+          name: json.data?.customer || name,
+          avatar: json.data?.customerAvatar || null,
+          rating,
+          comment,
+          date: 'Vừa xong',
+          isPending,
+        });
 
-        const starsHtml = Array.from({ length: rating }).map(() => '<span>★</span>').join('') +
-          Array.from({ length: 5 - rating }).map(() => '<span class="text-walnut-900/20">★</span>').join('');
-
-        newDiv.innerHTML = `
-          <div class="flex items-start justify-between gap-4">
-            <div class="flex items-center gap-3">
-              <div class="h-10 w-10 rounded-full bg-emerald-800 text-sand-50 font-bold flex items-center justify-center text-xs">
-                ${initials}
-              </div>
-              <div>
-                <div class="flex items-center gap-2">
-                  <h3 class="font-bold text-sm text-walnut-900">${name}</h3>
-                  <span class="inline-flex items-center gap-1 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 text-[10px] font-semibold">
-                    ✓ Đã mua hàng chính hãng
-                  </span>
-                </div>
-                <p class="text-[11px] text-walnut-800/60 mt-0.5">Vừa xong</p>
-              </div>
-            </div>
-            <div class="flex text-amber-500 text-sm">
-              ${starsHtml}
-            </div>
-          </div>
-          <p class="mt-3.5 text-sm leading-relaxed text-walnut-900 font-normal">
-            ${comment}
-          </p>
-        `;
+        const emptyState = document.getElementById('review-empty-state');
+        if (emptyState) emptyState.remove();
 
         reviewList.prepend(newDiv);
+
+        // Chỉ cập nhật điểm trung bình & thanh sao chính thức khi đánh giá đã được duyệt
+        if (!isPending) {
+          const allItems = Array.from(reviewList.querySelectorAll<HTMLElement>('[data-review-item]:not([data-pending="true"])'));
+          const total = allItems.length;
+          const ratingsList = allItems.map((el) => Number(el.dataset.rating || 5));
+          const avgNum = total > 0 ? ratingsList.reduce((sum, val) => sum + val, 0) / total : 5.0;
+          const avgStr = avgNum.toFixed(1);
+
+          const topScoreEl = document.getElementById('detail-top-avg-score');
+          if (topScoreEl) topScoreEl.textContent = `${avgStr} / 5.0`;
+          const topCountEl = document.getElementById('detail-top-review-count');
+          if (topCountEl) topCountEl.textContent = `(${total} đánh giá thực tế)`;
+          const summaryScoreEl = document.getElementById('detail-summary-avg-score');
+          if (summaryScoreEl) summaryScoreEl.textContent = avgStr;
+          const summaryCountEl = document.getElementById('detail-summary-count-text');
+          if (summaryCountEl) summaryCountEl.textContent = `✓ ${total} Khách hàng đánh giá`;
+
+          [document.getElementById('detail-top-stars'), document.getElementById('detail-summary-stars')].forEach((container) => {
+            if (!container) return;
+            const isTop = container.id === 'detail-top-stars';
+            const sizeCls = isTop ? 'h-3.5 w-3.5' : 'h-4 w-4';
+            container.innerHTML = Array.from({ length: 5 }).map((_, i) => {
+              const fillPct = Math.max(0, Math.min(1, avgNum - i)) * 100;
+              return `
+                <div class="relative ${sizeCls} shrink-0">
+                  <svg class="h-full w-full text-walnut-900/20 fill-current" viewBox="0 0 20 20">
+                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                  </svg>
+                  ${fillPct > 0 ? `
+                    <div class="absolute inset-0 overflow-hidden" style="width: ${fillPct}%">
+                      <svg class="${sizeCls} text-amber-500 fill-current" viewBox="0 0 20 20">
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('');
+          });
+
+          [5, 4, 3, 2, 1].forEach((star) => {
+            const count = ratingsList.filter((r) => r === star).length;
+            const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+            const bar = document.querySelector<HTMLElement>(`[data-star-bar="${star}"]`);
+            const pctEl = document.querySelector<HTMLElement>(`[data-star-pct="${star}"]`);
+            if (bar) bar.style.width = `${pct}%`;
+            if (pctEl) pctEl.textContent = `${pct}%`;
+          });
+
+          const allFilterBtn = document.querySelector<HTMLElement>('#review-filters [data-filter="all"]');
+          if (allFilterBtn) allFilterBtn.textContent = `Tất cả (${total})`;
+          const fiveFilterBtn = document.querySelector<HTMLElement>('#review-filters [data-filter="5"]');
+          if (fiveFilterBtn) fiveFilterBtn.textContent = `5 Sao (${ratingsList.filter((r) => r === 5).length})`;
+          const fourFilterBtn = document.querySelector<HTMLElement>('#review-filters [data-filter="4"]');
+          if (fourFilterBtn) fourFilterBtn.textContent = `4 Sao (${ratingsList.filter((r) => r === 4).length})`;
+        }
+
         closeModal();
         form.reset();
-        showToast('Cảm ơn bạn! Đánh giá đã được lưu vào hệ thống thành công.', false);
+        showToast(
+          isPending
+            ? 'Đánh giá của bạn đã được gửi và đang chờ Admin xem xét phê duyệt!'
+            : 'Cảm ơn bạn! Đánh giá đã được lưu vào hệ thống thành công.',
+          isPending ? 'pending' : false,
+        );
       } else {
         const errMsg = json.message || 'Chỉ khách hàng đã mua sản phẩm mới có quyền đánh giá!';
         const modalErr = document.getElementById('review-modal-error');
@@ -1225,10 +1549,8 @@ const fourStarPct = totalReviews > 0 ? Math.round((fourStarCount / totalReviews)
       }
       showToast(errMsg, true);
     } finally {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Gửi đánh giá';
-      }
+      if (submitBtn) submitBtn.disabled = false;
+      if (submitBtnText) submitBtnText.textContent = 'Gửi đánh giá';
     }
   });
 

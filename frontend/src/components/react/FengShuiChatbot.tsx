@@ -200,7 +200,7 @@ export default function FengShuiChatbot() {
 
         const storedSessionId = sessionStorage.getItem('ktufa_chat_session_id');
 
-        fetch('http://localhost:4000/api/phong-thuy/chat-log', {
+        fetch(`${import.meta.env.PUBLIC_API_URL}/phong-thuy/chat-log`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -351,9 +351,6 @@ export default function FengShuiChatbot() {
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-white flex items-center gap-1.5 font-display">
                   Chuyên Gia Phong Thủy
-                  <span className="text-[10px] bg-amber-400/20 text-amber-200 border border-amber-300/30 px-1.5 py-0.2 rounded font-sans">
-                    Gemini AI
-                  </span>
                 </h3>
                 <p className="text-[11px] text-emerald-200/80">Tư vấn bản mệnh & bài trí nội thất</p>
               </div>
@@ -512,7 +509,7 @@ export default function FengShuiChatbot() {
               </button>
             </form>
             <p className="mt-1.5 text-center text-[10px] text-neutral-400">
-              Kiến thức phong thủy kết hợp AI Gemini 1.5 Flash • Tư vấn mang tính tham khảo
+              Kiến thức phong thủy kết hợp trí tuệ nhân tạo • Tư vấn mang tính tham khảo
             </p>
           </div>
         </div>

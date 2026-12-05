@@ -883,7 +883,13 @@ const nearbyProvinces = [
       const addrInput = form.querySelector<HTMLInputElement>('#ck-address');
 
       if (nameInput && addr.receiverName) nameInput.value = addr.receiverName;
-      if (phoneInput && addr.receiverPhone) phoneInput.value = addr.receiverPhone;
+      if (phoneInput) {
+        if (isRealPhoneNumber(addr.receiverPhone)) {
+          phoneInput.value = addr.receiverPhone.trim();
+        } else {
+          phoneInput.value = '';
+        }
+      }
       if (provSelectEl && addr.province) {
         const targetProv = addr.province.trim().toLowerCase();
         const matchOpt = Array.from(provSelectEl.options).find(
@@ -1031,7 +1037,7 @@ const nearbyProvinces = [
       if (!token) return;
 
       try {
-        const res = await fetch('http://localhost:4000/api/user-addresses', {
+        const res = await fetch(`${import.meta.env.PUBLIC_API_URL}/user-addresses`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) {
@@ -1157,7 +1163,7 @@ const nearbyProvinces = [
 
       try {
         const token = localStorage.getItem('auth_token');
-        const res = await fetch('http://localhost:4000/api/coupons/validate', {
+        const res = await fetch(`${import.meta.env.PUBLIC_API_URL}/coupons/validate`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -1348,7 +1354,6 @@ const nearbyProvinces = [
           standardShipping = 0;
         }
       }
-
       let shippingFee = standardShipping;
       let discountAmount = 0;
 
@@ -1736,7 +1741,7 @@ ${value('phone')}`,
       };
 
       try {
-        const confRes = await fetch('http://localhost:4000/api/sepay/config');
+        const confRes = await fetch(`${import.meta.env.PUBLIC_API_URL}/sepay/config`);
         const confJson = await confRes.json();
         if (confJson.success && confJson.data) {
           config = confJson.data;
@@ -1798,7 +1803,7 @@ ${value('phone')}`,
       if (pollInterval) clearInterval(pollInterval);
       pollInterval = setInterval(async () => {
         try {
-          const res = await fetch(`http://localhost:4000/api/orders/${orderCode}`);
+          const res = await fetch(`${import.meta.env.PUBLIC_API_URL}/orders/${orderCode}`);
           const json = await res.json();
 
           if (json.success && json.data && json.data.paymentStatus === 'paid') {
@@ -1892,7 +1897,7 @@ ${value('phone')}`,
           'Authorization': `Bearer ${token}`,
         };
 
-        const res = await fetch('http://localhost:4000/api/orders', {
+        const res = await fetch(`${import.meta.env.PUBLIC_API_URL}/orders`, {
           method: 'POST',
           headers,
           body: JSON.stringify(payload),
@@ -2184,8 +2189,13 @@ ${value('phone')}`,
       });
     };
 
-    // Tải danh sách tất cả voucher từ máy chủ
-    fetch('http://localhost:4000/api/coupons')
+    // Tải danh sách tất cả voucher từ máy chủ (kèm token nếu có để cá nhân hóa)
+    const userAuthToken = getToken();
+    fetch(`${import.meta.env.PUBLIC_API_URL || 'http://localhost:4000/api'}/coupons`, {
+      headers: {
+        ...(userAuthToken ? { Authorization: `Bearer ${userAuthToken}` } : {}),
+      },
+    })
       .then((r) => r.json())
       .then((json) => {
         if (json.success && Array.isArray(json.data)) {
@@ -2234,7 +2244,50 @@ ${value('phone')}`,
           district: [required('Vui lòng nhập quận/huyện.')],
           address: [required('Vui lòng nhập địa chỉ chi tiết.')],
         },
-        () => goTo(1)
+        async () => {
+          const saveCheckbox = form.querySelector<HTMLInputElement>('#ck-save-address');
+          const token = localStorage.getItem('auth_token');
+
+          // Tự động lưu địa chỉ vào CSDL ngay khi bấm Tiếp tục chọn thanh toán
+          if (saveCheckbox?.checked && token) {
+            const data = new FormData(form);
+            const receiver_name = String(data.get('fullname') || '').trim();
+            const receiver_phone = String(data.get('phone') || '').trim();
+            const province = getEffectiveProvince();
+            const district = String(data.get('district') || '').trim();
+            const specific_address = String(data.get('address') || '').trim();
+
+            if (receiver_name && receiver_phone && province && district && specific_address) {
+              try {
+                const res = await fetch(`${import.meta.env.PUBLIC_API_URL || 'http://localhost:4000/api'}/user-addresses`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`,
+                  },
+                  body: JSON.stringify({
+                    receiver_name,
+                    receiver_phone,
+                    province,
+                    district,
+                    ward: '',
+                    specific_address,
+                    is_default: true,
+                  }),
+                });
+                const json = await res.json();
+                if (json.success && json.data) {
+                  // Cập nhật lại danh sách địa chỉ và số đếm trên nút Chọn địa chỉ (N)
+                  await loadUserAddressesForCheckout();
+                }
+              } catch (err) {
+                console.warn('Lỗi lưu địa chỉ nhận hàng tại Bước 1:', err);
+              }
+            }
+          }
+
+          goTo(1);
+        }
       );
     }
 
